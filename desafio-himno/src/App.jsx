@@ -8,11 +8,12 @@ import { ref, onValue, set, update, remove } from "firebase/database";
 import {
   db, CURSO_CON_POLIRRITMIA, NOMBRES_ESTUDIANTES, CURSOS,
   HIMNO_ESTRUCTURA, KARAOKE_ESTRUCTURA,
-  MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto,
+  MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto, sacarDelMazo,
   shuffleArray, generateBeatSequence, suscribirEstudiantes
 } from './shared.js';
 import { MusicNote, ActionButton, CifraCompas } from './components.jsx';
 import { AventuraDisplay, AventuraRemote } from './Aventura.jsx';
+import { NotasDisplay, NotasRemote } from './Notas.jsx';
 
 // ==========================================
 // 1. CONSTANTES DE ESTA VISTA
@@ -79,7 +80,31 @@ const MUNDIAL_QUESTIONS_6BASICO = [
   { flag: '🇸🇳', country: 'Senegal', question: '¿Cuáles son las 3 partes que debe tener una improvisación en ensamble?', answer: 'Inicio, desarrollo y cierre' },
   { flag: '🇲🇦', country: 'Marruecos', question: '¿Qué diferencia hay entre PULSO y RITMO?', answer: 'El pulso es el latido constante; el ritmo es la combinación de duraciones largas y cortas sobre ese pulso' },
   { flag: '🇨🇦', country: 'Canadá', question: '¿Cuánto dura un SILENCIO de negra y qué hacemos en ese tiempo?', answer: '1 tiempo; no tocamos, pero seguimos contando el pulso' },
-  { flag: '🇦🇺', country: 'Australia', question: 'Describe la canción que más te gusta usando 3 elementos de la música (altura, intensidad, duración, pulso o compás).', answer: 'Respuesta libre: debe nombrar y describir 3 elementos (OA 1)' }
+  { flag: '🇦🇺', country: 'Australia', question: 'Describe la canción que más te gusta usando 3 elementos de la música (altura, intensidad, duración, pulso o compás).', answer: 'Respuesta libre: debe nombrar y describir 3 elementos (OA 1)' },
+  { flag: '🇵🇪', country: 'Perú', question: '¿Cuántas corcheas caben en una REDONDA?', answer: '8 corcheas' },
+  { flag: '🇪🇨', country: 'Ecuador', question: '¿Cuántos corchetes (banderitas) tiene una FUSA? ¿Y una SEMIFUSA?', answer: 'Fusa: 3 corchetes · Semifusa: 4 corchetes' },
+  { flag: '🇵🇾', country: 'Paraguay', question: 'Dibuja en tu cuaderno un silencio de negra y uno de blanca. ¿Cuánto dura cada uno?', answer: 'Silencio de negra: 1 tiempo · Silencio de blanca: 2 tiempos' },
+  { flag: '🇧🇴', country: 'Bolivia', question: 'Escribe un compás de 2/4 con 4 semicorcheas y una negra. ¿Suma 2 tiempos?', answer: 'Sí: 4 semicorcheas = 1 tiempo + negra = 1 tiempo → 2' },
+  { flag: '🇻🇪', country: 'Venezuela', question: 'Crea un compás de 6/4 usando sólo negras y blancas.', answer: 'Ej: blanca + blanca + negra + negra (2 + 2 + 1 + 1 = 6)' },
+  { flag: '🇨🇷', country: 'Costa Rica', question: '¿Qué falta para completar este compás de 4/4: blanca + negra + ___?', answer: 'Una negra (o 2 corcheas, o un silencio de negra)' },
+  { flag: '🇨🇺', country: 'Cuba', question: 'Con llave de Sol, nombra las notas de las 5 LÍNEAS, de abajo hacia arriba.', answer: 'Mi – Sol – Si – Re – Fa' },
+  { flag: '🇳🇴', country: 'Noruega', question: 'Con llave de Sol, ¿qué nota va en la 4ª línea?', answer: 'Re' },
+  { flag: '🇸🇪', country: 'Suecia', question: 'Con llave de Sol, ¿qué nota va en el 2º espacio?', answer: 'La' },
+  { flag: '🇩🇰', country: 'Dinamarca', question: 'Escribe Do – Mi – Sol en el pentagrama (llave de Sol). ¿Dónde va cada una?', answer: 'Do: línea adicional de abajo · Mi: 1ª línea · Sol: 2ª línea' },
+  { flag: '🇨🇭', country: 'Suiza', question: '¿Por qué la llave de Sol se llama así?', answer: 'Porque se enrosca en la 2ª línea e indica que ahí va la nota Sol' },
+  { flag: '🇦🇹', country: 'Austria', question: 'Si una nota está más ARRIBA en el pentagrama, ¿suena más aguda o más grave?', answer: 'Más aguda' },
+  { flag: '🇵🇱', country: 'Polonia', question: '¿Qué es el TIMBRE? Da un ejemplo.', answer: 'El color del sonido, lo que nos permite reconocer quién suena (ej. la voz de un amigo, una flauta)' },
+  { flag: '🇬🇷', country: 'Grecia', question: '¿Qué significan FORTE (f) y PIANO (p) en una partitura?', answer: 'Forte: fuerte · Piano: suave' },
+  { flag: '🇹🇷', country: 'Turquía', question: '¿Qué es un CRESCENDO y qué emoción puede producir?', answer: 'Subir la intensidad poco a poco; tensión o emoción que va creciendo' },
+  { flag: '🇪🇬', country: 'Egipto', question: '¿Qué es el TEMPO? Nombra un tempo lento y uno rápido.', answer: 'La velocidad de la música; Adagio (lento) y Allegro (rápido)' },
+  { flag: '🇳🇬', country: 'Nigeria', question: '¿Cuántos pulsos agrupa un compás de 4/4? Márcalos con palmas.', answer: '4 pulsos' },
+  { flag: '🇬🇭', country: 'Ghana', question: 'Inventa un OSTINATO de un compás de 4/4 y escríbelo con figuras.', answer: 'Respuesta libre: debe sumar 4 tiempos y poder repetirse' },
+  { flag: '🇨🇳', country: 'China', question: 'Nombra 3 instrumentos de percusión que podrían usar en el Festival rítmico.', answer: 'Ej: tambor, pandero, claves, maracas, cajón, palmas' },
+  { flag: '🇮🇳', country: 'India', question: 'En una improvisación en ensamble, ¿qué debería pasar en el CIERRE?', answer: 'Terminar todos juntos, de forma clara y acordada' },
+  { flag: '🇸🇦', country: 'Arabia Saudita', question: 'Una música de TERROR: ¿cómo serían su altura, su intensidad y su tempo?', answer: 'Ej: sonidos graves, intensidad que crece, tempo lento (respuesta justificada)' },
+  { flag: '🇮🇪', country: 'Irlanda', question: 'Elige una canción que conozcas y describe su TEMPO y su INTENSIDAD.', answer: 'Respuesta libre usando tempo e intensidad (OA 1)' },
+  { flag: '🇳🇿', country: 'Nueva Zelanda', question: '¿Qué diferencia hay entre un compás de 2/4 y uno de 6/4?', answer: '2/4 tiene 2 tiempos por compás; 6/4 tiene 6' },
+  { flag: '🇯🇲', country: 'Jamaica', question: 'En el Festival rítmico, ¿qué hace quien tiene el rol de OSTINATO?', answer: 'Repite un patrón rítmico que acompaña la secuencia del equipo' }
 ];
 
 const MUNDIAL_SLIDES = [
@@ -184,6 +209,9 @@ const CategorySelector = ({ curso, onSelectCategory }) => (
       <CategoryCard onClick={() => onSelectCategory('mundial')} iconBg="bg-yellow-100 text-yellow-600" iconBgDeep="bg-white" icon={Globe} label="MUNDIAL" />
       <CategoryCard onClick={() => onSelectCategory('aventura')} iconBg="bg-blue-100 text-blue-600" iconBgDeep="bg-white" icon={Rocket} label="AVENTURA" />
       <CategoryCard onClick={() => onSelectCategory('clases')} iconBg="bg-purple-100 text-purple-600" iconBgDeep="bg-white" icon={Presentation} label="CLASES" />
+      {esSexto(curso) && (
+        <CategoryCard onClick={() => onSelectCategory('notas')} iconBg="bg-teal-100 text-teal-600" iconBgDeep="bg-white" icon={Music} label="NOTAS" />
+      )}
       {curso === CURSO_CON_POLIRRITMIA && (
         <button
           onClick={() => onSelectCategory('polirritmia')}
@@ -389,6 +417,8 @@ const RemoteControl = () => {
         <div className="space-y-8 animate-in fade-in">
           {appState.modoActual === 'aventura' ? (
               <AventuraRemote appState={appState} sendAction={sendAction} />
+          ) : appState.modoActual === 'notas' ? (
+              <NotasRemote appState={appState} sendAction={sendAction} />
           ) : appState.modoActual === 'mundial' ? (
               <div className="space-y-6">
                   {appState.gameState === 'slides' && (
@@ -578,7 +608,8 @@ const MainDisplay = ({ curso, modo = 'himno', singingMode = 'seccion', onBack, o
         setCurrentQuestion(questionBank[Math.floor(Math.random() * questionBank.length)]);
         if (count >= maxTicks) {
             clearInterval(interval);
-            setCurrentQuestion(questionBank[Math.floor(Math.random() * questionBank.length)]);
+            // La pregunta final sale de un mazo sin repetición (alcanza para todo el curso)
+            setCurrentQuestion(sacarDelMazo(`${curso}:mundial`, questionBank, 1)[0]);
             setIsAnswerRevealed(false);
             setGameState('question_active');
             setIsSpinning(false);
@@ -1058,6 +1089,8 @@ const App = () => {
           <ClasesDisplay />
         ) : selectedCategory === 'aventura' ? (
           <AventuraDisplay curso={selectedCourse} />
+        ) : selectedCategory === 'notas' ? (
+          <NotasDisplay curso={selectedCourse} />
         ) : (selectedCategory === 'himno' || selectedCategory === 'karaoke') && !selectedMode ? (
           <ModeSelector onSelect={setSelectedMode} />
         ) : (

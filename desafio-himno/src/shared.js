@@ -92,7 +92,81 @@ export const shuffleArray = (array) => {
     return array;
 };
 
-export const normalize = (str) => (!str ? "" : str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[¡!¿?.,;:"']/g, "").trim().toUpperCase());
+// Cantidad de equipos de 4 que se pueden armar en un curso (44 alumnos → 11).
+export const TAMANO_EQUIPO = 4;
+export const equiposDelCurso = (curso) =>
+  Math.ceil((NOMBRES_ESTUDIANTES[curso]?.length || 0) / TAMANO_EQUIPO);
+
+// ==========================================
+// MAZO SIN REPETICIÓN
+// Entrega elementos de un banco sin repetir hasta agotarlo; recién ahí se
+// vuelve a barajar. Lo ya usado se recuerda en este navegador (sobrevive a
+// recargar la página), así cada equipo recibe preguntas nuevas.
+// `conflictos(item)` devuelve una lista de etiquetas: dos elementos que
+// comparten etiqueta no salen en la misma tanda (p. ej. dos tarjetas del
+// memorice que podrían confundirse entre sí).
+// ==========================================
+const leerMazo = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const guardarMazo = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin storage: sólo en memoria */ } };
+const mazosEnMemoria = {};
+
+export const sacarDelMazo = (clave, banco, n, conflictos = () => []) => {
+  const key = `ccg-mazo:${clave}:${banco.length}`;
+  const guardado = mazosEnMemoria[key] || leerMazo(key);
+  let restantes = (Array.isArray(guardado) ? guardado : [])
+    .filter(i => Number.isInteger(i) && i >= 0 && i < banco.length);
+  const elegidos = [];
+  const usadas = new Set();
+
+  const tomar = () => {
+    for (let k = 0; k < restantes.length && elegidos.length < n;) {
+      const i = restantes[k];
+      const etiquetas = conflictos(banco[i]) || [];
+      if (elegidos.includes(i) || etiquetas.some(e => usadas.has(e))) { k++; continue; }
+      elegidos.push(i);
+      etiquetas.forEach(e => usadas.add(e));
+      restantes.splice(k, 1);
+    }
+  };
+
+  tomar();
+  if (elegidos.length < n) {
+    // Se acabó el mazo: lo que quedó sin usar va primero y después se baraja todo de nuevo
+    const nuevos = shuffleArray(banco.map((_, i) => i).filter(i => !restantes.includes(i) && !elegidos.includes(i)));
+    restantes = [...restantes, ...nuevos];
+    tomar();
+  }
+  mazosEnMemoria[key] = restantes;
+  guardarMazo(key, restantes);
+  return elegidos.map(i => banco[i]);
+};
+
+// Cuántos elementos quedan sin usar en el mazo (para mostrarlo al profe)
+export const quedanEnMazo = (clave, banco) => {
+  const key = `ccg-mazo:${clave}:${banco.length}`;
+  const guardado = mazosEnMemoria[key] || leerMazo(key);
+  return Array.isArray(guardado) ? guardado.length : banco.length;
+};
+
+// Notas que se leen en llave de Sol. `pos` = posición desde la 1ª línea (Mi = 0).
+export const NOTAS_LLAVE_SOL = [
+  { pos: -2, nombre: 'DO', lugar: 'línea adicional abajo' },
+  { pos: -1, nombre: 'RE', lugar: 'bajo la 1ª línea' },
+  { pos: 0, nombre: 'MI', lugar: '1ª línea' },
+  { pos: 1, nombre: 'FA', lugar: '1er espacio' },
+  { pos: 2, nombre: 'SOL', lugar: '2ª línea' },
+  { pos: 3, nombre: 'LA', lugar: '2º espacio' },
+  { pos: 4, nombre: 'SI', lugar: '3ª línea' },
+  { pos: 5, nombre: 'DO', lugar: '3er espacio' },
+  { pos: 6, nombre: 'RE', lugar: '4ª línea' },
+  { pos: 7, nombre: 'MI', lugar: '4º espacio' },
+  { pos: 8, nombre: 'FA', lugar: '5ª línea' },
+  { pos: 9, nombre: 'SOL', lugar: 'sobre la 5ª línea' },
+  { pos: 10, nombre: 'LA', lugar: 'línea adicional arriba' }
+];
+export const NOMBRES_NOTAS = ['DO', 'RE', 'MI', 'FA', 'SOL', 'LA', 'SI'];
+
+export const normalize =(str) => (!str ? "" : str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[¡!¿?.,;:"']/g, "").trim().toUpperCase());
 
 // Arma una secuencia de figuras que suma exactamente `beats` tiempos (un compás).
 export const generateBeatSequence = (beats = 4, figures = MUSICAL_FIGURES) => {

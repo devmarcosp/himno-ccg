@@ -17,6 +17,11 @@ export const MusicNote = ({ type, color = "currentColor" }) => {
     case 'CorcheaSemis': return (<div className={baseClass}><svg viewBox="0 0 175 140" className="w-20 h-16">{[20, 75, 130].map(x => (<g key={x}><ellipse cx={x} cy="112" rx="16" ry="11" fill={color} transform={`rotate(-20 ${x} 112)`} /><path d={`M${x + 15} 20 L${x + 15} 108`} stroke={color} strokeWidth="10" /></g>))}<path d="M35 25 L145 25" stroke={color} strokeWidth="14" /><path d="M90 50 L145 50" stroke={color} strokeWidth="14" /></svg></div>);
     // Silencio de negra (1 tiempo)
     case 'SilencioNegra': return (<div className={baseClass}><svg viewBox="0 0 80 140" className="w-10 h-16"><path d="M30 15 L52 45 L32 70 L54 98 C40 92 26 98 36 125" fill="none" stroke={color} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" /></svg></div>);
+    // Figuras sueltas con corchetes: corchea (1), semicorchea (2), fusa (3), semifusa (4)
+    case 'Corchea': case 'Semicorchea': case 'Fusa': case 'Semifusa': {
+      const n = { Corchea: 1, Semicorchea: 2, Fusa: 3, Semifusa: 4 }[type];
+      return (<div className={baseClass}><svg viewBox="0 0 100 140" className="w-12 h-16"><ellipse cx="30" cy="110" rx="22" ry="16" fill={color} transform="rotate(-20 30 110)" /><path d="M50 8 L50 105" stroke={color} strokeWidth="10" strokeLinecap="round" />{Array.from({ length: n }, (_, k) => (<path key={k} d={`M50 ${10 + k * 17} C 62 ${22 + k * 17}, 84 ${30 + k * 17}, 76 ${56 + k * 17}`} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" />))}</svg></div>);
+    }
     default: return null;
   }
 };
@@ -32,7 +37,8 @@ export const CifraCompas = ({ beats, className = "" }) => (
 
 // Pentagrama en llave de Sol con una nota.
 // `pos` = posición desde la 1ª línea (Mi4 = 0, Fa4 = 1, Sol4 = 2 ... ; Do4 = -2).
-export const Pentagrama = ({ pos, color = "#0f172a", className = "w-full max-w-xl" }) => {
+// `figura`: 'negra' (con plica) o 'redonda' (cabeza hueca, sin plica).
+export const Pentagrama = ({ pos, color = "#0f172a", figura = "negra", className = "w-full max-w-xl" }) => {
   const base = 120, paso = 9;               // 1ª línea en y=120, medio espacio = 9px
   const y = base - pos * paso;
   const x = 235;
@@ -46,8 +52,10 @@ export const Pentagrama = ({ pos, color = "#0f172a", className = "w-full max-w-x
       {lineas.map(ly => <line key={ly} x1="10" x2="350" y1={ly} y2={ly} stroke="#334155" strokeWidth="2.5" />)}
       <text x="14" y={base + 21} fontSize="168" fill="#0f172a" fontFamily="'Noto Music','Bravura','Segoe UI Symbol','Apple Symbols',serif">𝄞</text>
       {adicionales.map(ly => <line key={`a${ly}`} x1={x - 24} x2={x + 24} y1={ly} y2={ly} stroke="#334155" strokeWidth="2.5" />)}
-      <ellipse cx={x} cy={y} rx="13" ry="9.5" fill={color} transform={`rotate(-20 ${x} ${y})`} />
-      {plicaArriba
+      {figura === 'redonda'
+        ? <ellipse cx={x} cy={y} rx="13.5" ry="8.5" fill="none" stroke={color} strokeWidth="5" transform={`rotate(-25 ${x} ${y})`} />
+        : <ellipse cx={x} cy={y} rx="13" ry="9.5" fill={color} transform={`rotate(-20 ${x} ${y})`} />}
+      {figura === 'redonda' ? null : plicaArriba
         ? <line x1={x + 12} x2={x + 12} y1={y - 3} y2={y - 62} stroke={color} strokeWidth="3.5" />
         : <line x1={x - 12} x2={x - 12} y1={y + 3} y2={y + 62} stroke={color} strokeWidth="3.5" />}
     </svg>

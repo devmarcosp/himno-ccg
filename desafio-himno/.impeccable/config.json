@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-11-25T20:35:04.919Z",
         "reason": "estilo propio del proyecto, no decision mia: App.jsx ya usaba borde inferior grueso sobre tarjetas redondeadas en 19 lugares (navbar, CategoryCard, ModeCard, botones de ruleta) antes de este cambio; Aventura.jsx lo replica por consistencia. Las apariciones en App.jsx quedan sin ignorar para que el usuario decida."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "desafio-himno/src/Notas.jsx"
+        ],
+        "createdAt": "2026-12-01T13:56:19.126Z",
+        "reason": "Claude's judgment: the thick bottom border on rounded buttons/cards is the app-wide 3D-button style already used throughout App.jsx and Aventura.jsx; Notas.jsx follows it for consistency"
       }
     ]
   }

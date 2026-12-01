@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { ref, onValue, update, remove } from "firebase/database";
 import {
   Rocket, Mic2, Brain, LayoutGrid, Drum, Ear, Trophy, Medal, Users,
-  Check, X, Lock, Eye, SkipForward, ThumbsUp, ThumbsDown, RefreshCw, Sparkles, Music
+  Check, X, Lock, Eye, SkipForward, ThumbsUp, ThumbsDown, Sparkles, Music, Swords, Dices
 } from 'lucide-react';
 import {
   db, NOMBRES_ESTUDIANTES, HIMNO_ESTRUCTURA,
   MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto,
+  NOTAS_LLAVE_SOL, NOMBRES_NOTAS, sacarDelMazo, quedanEnMazo, equiposDelCurso,
   shuffleArray, generateBeatSequence, suscribirEstudiantes
 } from './shared.js';
 import { MusicNote, ActionButton, CifraCompas, Pentagrama } from './components.jsx';
@@ -14,10 +15,12 @@ import { MusicNote, ActionButton, CifraCompas, Pentagrama } from './components.j
 // ==========================================
 // 1. CONFIGURACIÓN DEL JUEGO
 // ==========================================
-const TEAM_SIZE = 4;              // la aventura se juega en grupos de 4
-const APROBACION = 60;            // puntaje mínimo para "pasar" una etapa
-const MEMORICE_PARES = 6;         // 6 pares = 12 cartas (grilla 4x3)
-const MEMORICE_INTENTOS_EXTRA = 5; // intentos disponibles por sobre el mínimo
+// Modo VS: Equipo 1 contra Equipo 2. La ruleta sortea los dos equipos y
+// después, juego por juego, qué etapa se juega. Cada equipo juega la misma
+// etapa con contenido nuevo; LA MEMORIA se juega en un solo tablero por turnos.
+// Los puntajes se muestran recién al final de la partida.
+const TEAM_SIZE = 4;              // equipos de 4
+const MEMORICE_PARES = 8;         // 8 pares = 16 cartas (grilla 4x4), tablero compartido
 const RITMO_COMPASES = 3;
 const QUIZ_PREGUNTAS = 4;
 const OIDO_RONDAS = 6;
@@ -36,7 +39,7 @@ const ETAPAS = [
   {
     id: 'memoria', nombre: 'LA MEMORIA', subtitulo: 'Memorice musical', icon: LayoutGrid,
     bg: 'bg-amber-500', border: 'border-amber-700', soft: 'bg-amber-100', text: 'text-amber-600',
-    instruccion: 'Encuentren los 6 pares musicales dando vuelta las cartas. Ojo: los intentos son limitados, así que hay que memorizar.'
+    instruccion: 'Un solo tablero para los dos equipos. Por turnos, cada equipo da vuelta dos cartas: si forman par, ganan el par y siguen jugando; si no, el turno pasa al otro equipo.'
   },
   {
     id: 'ritmo', nombre: 'EL RITMO', subtitulo: 'Eco rítmico', icon: Drum,
@@ -63,7 +66,7 @@ const ETAPAS_6BASICO = ETAPAS.map(e => {
   };
   if (e.id === 'memoria') return {
     ...e,
-    instruccion: 'Encuentren los 6 pares: cada figura con su valor, cada compás con sus tiempos y cada concepto con su definición. Los intentos son limitados.'
+    instruccion: 'Un solo tablero para los dos equipos: den vuelta un CONCEPTO y busquen su SIGNIFICADO. Si aciertan, ganan el par y siguen; si se equivocan, juega el otro equipo.'
   };
   if (e.id === 'ritmo') return {
     ...e, subtitulo: 'Festival rítmico',
@@ -135,43 +138,116 @@ const QUIZ_BANK_6BASICO = [
   { param: 'Emociones', question: 'Tempo rápido, notas agudas y sonido fuerte. ¿Qué emoción transmite probablemente?', options: ['Alegría o energía', 'Sueño', 'Tristeza', 'Miedo tranquilo'], correct: 0 },
   { param: 'Ensamble', question: '¿Qué es un OSTINATO?', options: ['Un solo improvisado', 'Un patrón que se repite una y otra vez', 'Un silencio largo', 'El final de una canción'], correct: 1 },
   { param: 'Ensamble', question: 'Una improvisación en ensamble debe tener...', options: ['Sólo un inicio', 'Inicio, desarrollo y cierre', 'Sólo instrumentos de cuerda', 'Letra en inglés'], correct: 1 },
-  { param: 'Ensamble', question: 'En el Festival rítmico, ¿cuál es el orden de trabajo del equipo?', options: ['Presentar → Elegir → Ensayar → Ordenar', 'Elegir → Ordenar → Ensayar → Presentar', 'Ensayar → Presentar → Elegir → Ordenar', 'Ordenar → Presentar → Elegir → Ensayar'], correct: 1 }
+  { param: 'Ensamble', question: 'En el Festival rítmico, ¿cuál es el orden de trabajo del equipo?', options: ['Presentar → Elegir → Ensayar → Ordenar', 'Elegir → Ordenar → Ensayar → Presentar', 'Ensayar → Presentar → Elegir → Ordenar', 'Ordenar → Presentar → Elegir → Ensayar'], correct: 1 },
+  { param: 'Figuras', question: '¿Cuántas fusas caben en una CORCHEA?', options: ['2', '4', '8', '16'], correct: 1 },
+  { param: 'Figuras', question: '¿Cuántas negras equivalen a una REDONDA?', options: ['2', '3', '4', '6'], correct: 2 },
+  { param: 'Figuras', question: '¿Qué figura vale ¼ de tiempo?', options: ['Corchea', 'Semicorchea', 'Fusa', 'Blanca'], correct: 1 },
+  { param: 'Figuras', question: '¿Qué figura tiene la cabeza hueca (blanca) y plica?', options: ['Negra', 'Redonda', 'Blanca', 'Corchea'], correct: 2 },
+  { param: 'Figuras', question: '¿Cuántos corchetes (banderitas) tiene una SEMICORCHEA?', options: ['1', '2', '3', '4'], correct: 1 },
+  { param: 'Figuras', question: '¿Qué silencio dura 4 tiempos?', options: ['Silencio de negra', 'Silencio de blanca', 'Silencio de redonda', 'Silencio de corchea'], correct: 2 },
+  { param: 'Compás', question: 'En un compás de 6/4, ¿cuántas BLANCAS lo completan?', options: ['2', '3', '4', '6'], correct: 1 },
+  { param: 'Compás', question: 'En 2/4 ya hay una negra. ¿Qué falta para completarlo?', options: ['Una blanca', 'Dos corcheas', 'Una redonda', 'Tres negras'], correct: 1 },
+  { param: 'Compás', question: '¿Qué separa un compás del siguiente?', options: ['La llave de Sol', 'La barra de compás', 'El silencio', 'La plica'], correct: 1 },
+  { param: 'Compás', question: '¿Cuál de estos compases tiene MÁS tiempos?', options: ['2/4', '4/4', '6/4', 'Todos tienen los mismos'], correct: 2 },
+  { param: 'Compás', question: 'En 4/4: negra + negra + ___ = 4 tiempos', options: ['Una blanca', 'Una redonda', 'Una corchea', 'Un silencio de corchea'], correct: 0 },
+  { param: 'Pentagrama', question: 'Con llave de Sol, ¿qué nota va en la 1ª línea?', options: ['Do', 'Mi', 'Fa', 'Sol'], correct: 1 },
+  { param: 'Pentagrama', question: 'Con llave de Sol, ¿qué nota va en el 3er espacio?', options: ['La', 'Si', 'Do', 'Re'], correct: 2 },
+  { param: 'Pentagrama', question: '¿Cuántas líneas tiene el pentagrama?', options: ['4', '5', '6', '7'], correct: 1 },
+  { param: 'Pentagrama', question: 'En la escala de Do, ¿qué nota viene después de MI?', options: ['Re', 'Sol', 'Fa', 'La'], correct: 2 },
+  { param: 'Pentagrama', question: 'Mientras más ARRIBA está una nota en el pentagrama...', options: ['más fuerte suena', 'más aguda suena', 'más tiempo dura', 'más grave suena'], correct: 1 },
+  { param: 'Elementos', question: 'La misma melodía suena en flauta y luego en guitarra. ¿Qué cambió?', options: ['La altura', 'El timbre', 'El pulso', 'El compás'], correct: 1 },
+  { param: 'Elementos', question: '¿Qué significa CRESCENDO?', options: ['Ir bajando la velocidad', 'Ir subiendo la intensidad', 'Repetir desde el inicio', 'Tocar más agudo'], correct: 1 },
+  { param: 'Elementos', question: '¿Qué significa PIANO (p) escrito en una partitura?', options: ['Tocar el piano', 'Tocar suave', 'Tocar rápido', 'Tocar fuerte'], correct: 1 },
+  { param: 'Tempo', question: 'Si una canción se vuelve más rápida, ¿qué elemento cambia?', options: ['La intensidad', 'El timbre', 'El tempo', 'La altura'], correct: 2 },
+  { param: 'Emociones', question: 'La música de suspenso en una película suele usar...', options: ['tempo rápido y alegre', 'sonidos graves y silencios', 'sólo notas agudas y forte', 'un ritmo de cumpleaños'], correct: 1 },
+  { param: 'Ensamble', question: 'En un ensamble, ¿qué rol mantiene el pulso para todos?', options: ['El solista', 'El que marca el pulso', 'El representante', 'El público'], correct: 1 },
+  { param: 'Ensamble', question: 'En la rúbrica de improvisación, ¿qué se pide en la ESTRUCTURA?', options: ['Que tenga inicio, desarrollo y cierre', 'Que sea muy larga', 'Que use un solo instrumento', 'Que se toque siempre fuerte'], correct: 0 },
+  { param: 'Figuras', question: '¿Cuál de estas figuras dura MÁS?', options: ['Corchea', 'Negra', 'Semicorchea', 'Fusa'], correct: 1 },
+  { param: 'Compás', question: '¿Cuántas semicorcheas llenan un compás de 2/4?', options: ['4', '6', '8', '16'], correct: 2 },
+  { param: 'Pentagrama', question: 'Con llave de Sol, ¿qué nota va en la 5ª línea (la de más arriba)?', options: ['Mi', 'Fa', 'Sol', 'Re'], correct: 1 },
+  { param: 'Elementos', question: 'Un tambor y una flauta tocan la misma nota. ¿Qué los diferencia?', options: ['La altura', 'El timbre', 'El compás', 'La duración'], correct: 1 }
 ];
 
+// Memorice 6° básico: CONCEPTO ↔ SIGNIFICADO.
+// Cada significado calza con UN solo concepto. `c` = etiquetas de conflicto:
+// dos pares con la misma etiqueta nunca salen en el mismo tablero, para que
+// no haya dos respuestas posibles (ej. «Vale 2 tiempos» y «Calla 2 tiempos»).
+// 71 pares · 6 por tablero → alcanza para 11 equipos sin repetir.
+const C = (text, emoji) => ({ text, emoji });
+const PAR = (id, a, b, c = []) => ({ id, a, b, c });
 const MEMORICE_BANK_6BASICO = [
-  { id: 'redonda', a: { figure: 'Redonda' }, b: { emoji: '4️⃣', text: '4 tiempos' } },
-  { id: 'blanca', a: { figure: 'Blanca' }, b: { emoji: '2️⃣', text: '2 tiempos' } },
-  { id: 'negra', a: { figure: 'Negra' }, b: { emoji: '1️⃣', text: '1 tiempo' } },
-  { id: 'semis', a: { figure: 'Semicorcheas' }, b: { emoji: '🎶', text: '4 semicorcheas = 1 tiempo' } },
-  { id: 'silencio', a: { figure: 'SilencioNegra' }, b: { emoji: '🤫', text: 'Silencio de 1 tiempo' } },
-  { id: 'fusa', a: { text: 'FUSA' }, b: { emoji: '⚡', text: '⅛ de tiempo' } },
-  { id: 'semifusa', a: { text: 'SEMIFUSA' }, b: { emoji: '💨', text: '1/16 de tiempo' } },
-  { id: 'c24', a: { text: 'COMPÁS 2/4' }, b: { emoji: '✌️', text: '2 tiempos por compás' } },
-  { id: 'c64', a: { text: 'COMPÁS 6/4' }, b: { emoji: '6️⃣', text: '6 tiempos por compás' } },
-  { id: 'sol', a: { text: 'LLAVE DE SOL' }, b: { emoji: '🎼', text: 'Sol en la 2ª línea' } },
-  { id: 'penta', a: { text: 'PENTAGRAMA' }, b: { emoji: '〰️', text: '5 líneas y 4 espacios' } },
-  { id: 'ostinato', a: { text: 'OSTINATO' }, b: { emoji: '🔁', text: 'Patrón que se repite' } },
-  { id: 'metronomo', a: { text: 'METRÓNOMO' }, b: { emoji: '⏱️', text: 'Marca el pulso' } },
-  { id: 'intensidad', a: { text: 'INTENSIDAD' }, b: { emoji: '🔊', text: 'Fuerte o suave' } },
-  { id: 'altura', a: { text: 'ALTURA' }, b: { emoji: '↕️', text: 'Agudo o grave' } },
-  { id: 'impro', a: { text: 'IMPROVISACIÓN' }, b: { emoji: '🎬', text: 'Inicio · desarrollo · cierre' } }
+  // Figuras y su valor
+  PAR('f-redonda', { figure: 'Redonda' }, C('Vale 4 tiempos', '4️⃣'), ['v4']),
+  PAR('f-blanca', { figure: 'Blanca' }, C('Vale 2 tiempos', '2️⃣'), ['v2']),
+  PAR('f-negra', { figure: 'Negra' }, C('Vale 1 tiempo', '1️⃣'), ['v1']),
+  PAR('f-corchea', { figure: 'Corchea' }, C('Vale ½ tiempo', '½'), ['v12']),
+  PAR('f-semicorchea', { figure: 'Semicorchea' }, C('Vale ¼ de tiempo', '¼'), ['v14']),
+  PAR('f-fusa', { figure: 'Fusa' }, C('Vale ⅛ de tiempo', '⅛'), ['v18']),
+  PAR('f-semifusa', { figure: 'Semifusa' }, C('Vale 1/16 de tiempo', '💨'), ['v116']),
+  // Silencios
+  PAR('s-redonda', C('SILENCIO DE REDONDA'), C('Calla 4 tiempos', '🤫'), ['v4']),
+  PAR('s-blanca', C('SILENCIO DE BLANCA'), C('Calla 2 tiempos', '🤫'), ['v2']),
+  PAR('s-negra', { figure: 'SilencioNegra' }, C('Calla 1 tiempo', '🤫'), ['v1']),
+  PAR('s-corchea', C('SILENCIO DE CORCHEA'), C('Calla ½ tiempo', '🤫'), ['v12']),
+  PAR('s-semicorchea', C('SILENCIO DE SEMICORCHEA'), C('Calla ¼ de tiempo', '🤫'), ['v14']),
+  // Equivalencias
+  PAR('e-neg-red', C('NEGRAS QUE CABEN EN UNA REDONDA'), C('4 negras', '🟰')),
+  PAR('e-bla-red', C('BLANCAS QUE CABEN EN UNA REDONDA'), C('2 blancas', '🟰')),
+  PAR('e-neg-bla', C('NEGRAS QUE CABEN EN UNA BLANCA'), C('2 negras', '🟰')),
+  PAR('e-cor-neg', C('CORCHEAS QUE CABEN EN UNA NEGRA'), C('2 corcheas', '🟰')),
+  PAR('e-semi-neg', { figure: 'Semicorcheas' }, C('4 semicorcheas = 1 tiempo', '🟰')),
+  PAR('e-cor-bla', C('CORCHEAS QUE CABEN EN UNA BLANCA'), C('4 corcheas', '🟰')),
+  PAR('e-fus-cor', C('FUSAS QUE CABEN EN UNA CORCHEA'), C('4 fusas', '🟰')),
+  // Compás
+  PAR('c-24', C('COMPÁS 2/4'), C('2 negras llenan el compás', '📏')),
+  PAR('c-44', C('COMPÁS 4/4'), C('4 negras llenan el compás', '📏')),
+  PAR('c-64', C('COMPÁS 6/4'), C('6 negras llenan el compás', '📏')),
+  PAR('c-arriba', C('NÚMERO DE ARRIBA DE LA CIFRA'), C('Cuántos tiempos tiene cada compás', '🔢')),
+  PAR('c-abajo', C('NÚMERO DE ABAJO (el 4)'), C('La negra es la unidad de tiempo', '🔢')),
+  PAR('c-barra', C('BARRA DE COMPÁS'), C('Separa un compás del siguiente', '┃')),
+  PAR('c-final', C('DOBLE BARRA FINAL'), C('Marca el final de la obra', '🏁')),
+  // Notas en el pentagrama (redonda en llave de Sol) · 13 pares
+  ...NOTAS_LLAVE_SOL.map(n => PAR(`n${n.pos}`, { staff: n.pos }, C(n.nombre, '🎵'), [`n${n.nombre}`])),
+  // Pentagrama
+  PAR('p-penta', C('PENTAGRAMA'), C('5 líneas y 4 espacios', '〰️')),
+  PAR('p-sol', C('LLAVE DE SOL'), C('Indica que en la 2ª línea va Sol', '🎼'), ['nSOL']),
+  PAR('p-fa', C('LLAVE DE FA'), C('Se usa para leer los sonidos más graves', '🎼'), ['grave']),
+  PAR('p-adicional', C('LÍNEA ADICIONAL'), C('Alarga el pentagrama hacia arriba o abajo', '➕')),
+  PAR('p-escala', C('ESCALA DE DO'), C('Do Re Mi Fa Sol La Si Do', '🪜')),
+  PAR('p-espacios', C('NOTAS DE LOS ESPACIOS'), C('Fa – La – Do – Mi', '⬜')),
+  PAR('p-lineas', C('NOTAS DE LAS LÍNEAS'), C('Mi – Sol – Si – Re – Fa', '➖')),
+  // Elementos de la música
+  PAR('el-altura', C('ALTURA'), C('Si un sonido es agudo o grave', '↕️'), ['grave']),
+  PAR('el-intensidad', C('INTENSIDAD'), C('Si un sonido es fuerte o suave', '🔊'), ['fuerte', 'suave']),
+  PAR('el-duracion', C('DURACIÓN'), C('Si un sonido es largo o corto', '⏳')),
+  PAR('el-pulso', C('PULSO'), C('Latido constante de la música', '❤️'), ['pulso']),
+  PAR('el-compas', C('COMPÁS'), C('Agrupa los pulsos en partes iguales', '📦')),
+  PAR('el-tempo', C('TEMPO'), C('La velocidad de la música', '🏃'), ['rapido', 'lento']),
+  PAR('el-timbre', C('TIMBRE'), C('El color del sonido: quién suena', '🎨')),
+  // Matices
+  PAR('m-forte', C('FORTE (f)'), C('Fuerte', '📢'), ['fuerte']),
+  PAR('m-piano', C('PIANO (p)'), C('Suave', '🪶'), ['suave']),
+  PAR('m-ff', C('FORTISSIMO (ff)'), C('Muy fuerte', '📢'), ['fuerte']),
+  PAR('m-pp', C('PIANISSIMO (pp)'), C('Muy suave', '🪶'), ['suave']),
+  PAR('m-cresc', C('CRESCENDO'), C('Subir la intensidad poco a poco', '📈')),
+  PAR('m-dim', C('DIMINUENDO'), C('Bajar la intensidad poco a poco', '📉')),
+  // Tempo
+  PAR('t-allegro', C('ALLEGRO'), C('Rápido y alegre', '🐇'), ['rapido']),
+  PAR('t-adagio', C('ADAGIO'), C('Lento y tranquilo', '🐢'), ['lento']),
+  PAR('t-accel', C('ACCELERANDO'), C('Ir apurando la velocidad', '⏩')),
+  PAR('t-rit', C('RITARDANDO'), C('Ir frenando la velocidad', '⏪')),
+  // Música y emociones
+  PAR('emo-triste', C('TEMPO LENTO + GRAVE + SUAVE'), C('Calma o tristeza', '😌'), ['lento']),
+  PAR('emo-alegre', C('TEMPO RÁPIDO + AGUDO + FORTE'), C('Euforia o energía', '🤩'), ['rapido']),
+  // Ensamble e improvisación
+  PAR('ens-ostinato', C('OSTINATO'), C('Patrón que se repite una y otra vez', '🔁')),
+  PAR('ens-improvisar', C('IMPROVISAR'), C('Crear música en el momento', '💡')),
+  PAR('ens-estructura', C('ESTRUCTURA DE UNA IMPROVISACIÓN'), C('Inicio · desarrollo · cierre', '🎬')),
+  PAR('ens-ensamble', C('ENSAMBLE'), C('Grupo que toca en conjunto', '👥')),
+  PAR('ens-metronomo', C('METRÓNOMO'), C('Aparato que marca el pulso', '⏱️'), ['pulso']),
+  PAR('ens-unisono', C('UNÍSONO'), C('Todos tocan lo mismo a la vez', '🤝')),
+  PAR('ens-solista', C('SOLISTA'), C('Toca o canta solo frente al grupo', '🎤'))
 ];
-
-// Notas para leer en llave de Sol. `pos` = posición desde la 1ª línea (Mi = 0).
-const NOTAS_PENTAGRAMA = [
-  { pos: -2, nombre: 'DO', lugar: 'línea adicional abajo' },
-  { pos: -1, nombre: 'RE', lugar: 'bajo la 1ª línea' },
-  { pos: 0, nombre: 'MI', lugar: '1ª línea' },
-  { pos: 1, nombre: 'FA', lugar: '1er espacio' },
-  { pos: 2, nombre: 'SOL', lugar: '2ª línea' },
-  { pos: 3, nombre: 'LA', lugar: '2º espacio' },
-  { pos: 4, nombre: 'SI', lugar: '3ª línea' },
-  { pos: 5, nombre: 'DO', lugar: '3er espacio' },
-  { pos: 6, nombre: 'RE', lugar: '4ª línea' },
-  { pos: 7, nombre: 'MI', lugar: '4º espacio' },
-  { pos: 8, nombre: 'FA', lugar: '5ª línea' }
-];
-const NOMBRES_NOTAS = ['DO', 'RE', 'MI', 'FA', 'SOL', 'LA', 'SI'];
 
 const MEMORICE_BANK = [
   { id: 'redonda', a: { figure: 'Redonda' }, b: { emoji: '4️⃣', text: '4 tiempos' } },
@@ -219,14 +295,13 @@ const OIDO_ITEMS = [
 // ==========================================
 const porcentaje = (aciertos, total) => (total > 0 ? Math.round((aciertos / total) * 100) : 0);
 
-const estrellas = (score) => (score >= 90 ? 3 : score >= 70 ? 2 : score >= APROBACION ? 1 : 0);
+const EQUIPO_UI = [
+  { nombre: 'EQUIPO 1', bg: 'bg-rose-600', border: 'border-rose-900', soft: 'bg-rose-50', text: 'text-rose-600', chip: 'bg-rose-100 text-rose-700', ring: 'ring-rose-500' },
+  { nombre: 'EQUIPO 2', bg: 'bg-violet-600', border: 'border-violet-900', soft: 'bg-violet-50', text: 'text-violet-600', chip: 'bg-violet-100 text-violet-700', ring: 'ring-violet-500' }
+];
 
-const medalla = (score) => {
-  if (score >= 90) return { nombre: 'MEDALLA DE ORO', emoji: '🥇', bg: 'bg-amber-400', border: 'border-amber-600' };
-  if (score >= 70) return { nombre: 'MEDALLA DE PLATA', emoji: '🥈', bg: 'bg-slate-300', border: 'border-slate-500' };
-  if (score >= APROBACION) return { nombre: 'MEDALLA DE BRONCE', emoji: '🥉', bg: 'bg-orange-400', border: 'border-orange-600' };
-  return { nombre: 'A SEGUIR PRACTICANDO', emoji: '💪', bg: 'bg-slate-500', border: 'border-slate-700' };
-};
+// Una etapa está completa cuando los dos equipos tienen puntaje en ella
+const etapaCompleta = (puntajes, id) => (puntajes[id] || []).filter(v => typeof v === 'number').length === 2;
 
 // Primera palabra oculta que el profe todavía no ha validado
 const palabraPendiente = (lineas) => {
@@ -253,13 +328,13 @@ const contarOcultas = (lineas) => {
 // ==========================================
 // 4. PIEZAS DE UI
 // ==========================================
+// Recorrido de juegos: sólo muestra cuáles ya se jugaron (sin puntajes)
 const EtapaRuta = ({ etapas, etapaIdx, puntajes, fase }) => (
   <div className="bg-white rounded-3rem shadow-2xl border border-slate-100 p-6 flex flex-wrap items-center justify-center gap-3">
     {etapas.map((etapa, idx) => {
       const I = etapa.icon;
-      const puntaje = puntajes[idx];
-      const lista = typeof puntaje === 'number';
-      const activa = idx === etapaIdx && fase !== 'final';
+      const lista = etapaCompleta(puntajes, etapa.id);
+      const activa = idx === etapaIdx && ['etapa_intro', 'etapa_activa', 'turno_fin'].includes(fase);
       return (
         <div
           key={etapa.id}
@@ -271,72 +346,122 @@ const EtapaRuta = ({ etapas, etapaIdx, puntajes, fase }) => (
         >
           {lista ? <Check size={20} /> : activa ? <I size={20} /> : <Lock size={16} />}
           <span className="font-black uppercase italic text-xs tracking-tight hidden sm:inline">{etapa.nombre}</span>
-          <span className="font-mono font-black text-sm">{lista ? puntaje : idx + 1}</span>
         </div>
       );
     })}
   </div>
 );
 
-const Estrellas = ({ cantidad, size = 'text-5xl' }) => (
-  <div className={`${size} tracking-widest leading-none`}>
-    {[0, 1, 2].map(i => <span key={i} className={i < cantidad ? '' : 'opacity-20 grayscale'}>⭐</span>)}
+// Marcador de equipos (nombres y turno; nunca puntajes durante la partida)
+const MarcadorVS = ({ equipos, activo }) => (
+  <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-4">
+    {[0, 1].map(t => {
+      const ui = EQUIPO_UI[t];
+      const enTurno = activo === t;
+      const miembros = equipos[t] || [];
+      const card = (
+        <div key={t} className={`rounded-3xl p-5 border-b-8 transition-all ${
+          enTurno ? `${ui.bg} ${ui.border} text-white scale-[1.03] shadow-2xl` : miembros.length ? `bg-white border-slate-200 ${ui.text} shadow-lg` : 'bg-slate-100 border-slate-200 text-slate-300'
+        }`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-black uppercase italic text-lg">{ui.nombre}</span>
+            {enTurno && <span className="bg-white/25 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse">Su turno</span>}
+          </div>
+          <p className={`text-xs font-black uppercase leading-snug ${enTurno ? 'text-white/90' : 'text-slate-500'}`}>
+            {miembros.length ? miembros.map(s => s.name).join(' · ') : 'Por sortear'}
+          </p>
+        </div>
+      );
+      return t === 0 ? card : [
+        <div key="vs" className="flex items-center justify-center font-black italic text-3xl text-slate-300">VS</div>,
+        card
+      ];
+    })}
   </div>
 );
 
+// Le muestra al profe si el banco alcanza para todas las partidas del curso
+const BancoAlcance = ({ partidas, items }) => (
+  <div className="flex flex-wrap justify-center gap-3 mb-10">
+    {items.map(it => {
+      const alcanza = Math.floor(it.total / it.porPartida);
+      return (
+        <div key={it.nombre} className={`px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wide ${alcanza >= partidas ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
+          {it.total} {it.nombre} · alcanza para {alcanza} de {partidas} partidas · {it.quedan} sin usar
+        </div>
+      );
+    })}
+  </div>
+);
+
+// Colores para mostrar qué cartas forman cada par ya encontrado
+const COLORES_PAR = [
+  'bg-rose-500', 'bg-sky-500', 'bg-emerald-500', 'bg-amber-500',
+  'bg-violet-500', 'bg-orange-500', 'bg-teal-500', 'bg-fuchsia-500'
+];
+
 const CaraCarta = ({ cara }) => {
+  if (cara.staff !== undefined) return <Pentagrama pos={cara.staff} figura="redonda" className="w-full" />;
   if (cara.figure) return <MusicNote type={cara.figure} color="#0f172a" />;
   return (
     <div className="text-center leading-tight">
-      {cara.emoji && <div className="text-4xl sm:text-5xl mb-1">{cara.emoji}</div>}
-      <div className="font-black uppercase italic text-slate-900 text-xs sm:text-base">{cara.text}</div>
+      {cara.emoji && <div className="text-3xl sm:text-4xl mb-1">{cara.emoji}</div>}
+      <div className="font-black uppercase italic text-slate-900 text-[11px] sm:text-sm">{cara.text}</div>
     </div>
   );
 };
 
 // ==========================================
-// 5. VISTA PROYECTOR: AVENTURA MUSICAL
+// 5. VISTA PROYECTOR: AVENTURA MUSICAL · VS
 // ==========================================
 export const AventuraDisplay = ({ curso }) => {
   const [students, setStudents] = useState([]);
   const [fase, setFase] = useState('lobby');
-  // lobby → spinning → equipo → etapa_intro → etapa_activa → etapa_resultado → final
-  const [equipo, setEquipo] = useState([]);
-  const [etapaIdx, setEtapaIdx] = useState(0);
-  const [puntajes, setPuntajes] = useState([]);
-  const [ultimoPuntaje, setUltimoPuntaje] = useState(0);
-  const [puntajeFinal, setPuntajeFinal] = useState(0);
+  // lobby → spin_equipo → equipos (1 equipo) → spin_equipo → equipos (2 equipos)
+  //   → spin_juego → etapa_intro → etapa_activa → turno_fin → (otro equipo: etapa_intro …)
+  //   → equipos → spin_juego … → final
+  const [equipos, setEquipos] = useState([]);           // [[4 alumnos], [4 alumnos]]
+  const [ruletaEquipo, setRuletaEquipo] = useState([]);
+  const [ruletaJuego, setRuletaJuego] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
+  const [etapaIdx, setEtapaIdx] = useState(0);
+  const [turno, setTurno] = useState(0);                // equipo que juega la etapa (0 / 1)
+  const [puntajes, setPuntajes] = useState({});         // { voz: [eq1, eq2], ... } — oculto hasta el final
+  const [totales, setTotales] = useState([0, 0]);
 
-  // Etapa 1 · LA VOZ
+  // LA VOZ
   const [vozLineas, setVozLineas] = useState(null);
   const [vozTitulo, setVozTitulo] = useState("");
   const [vozLineaActiva, setVozLineaActiva] = useState(0);
 
-  // Etapa 2 · EL SABER
+  // EL SABER
   const [quiz, setQuiz] = useState([]);
   const [quizIdx, setQuizIdx] = useState(0);
   const [quizPick, setQuizPick] = useState(null);
   const [quizAciertos, setQuizAciertos] = useState(0);
 
-  // Etapa 3 · LA MEMORIA
+  // LA MEMORIA (tablero compartido)
   const [cartas, setCartas] = useState([]);
   const [volteadas, setVolteadas] = useState([]);
-  const [intentos, setIntentos] = useState(0);
+  const [memTurno, setMemTurno] = useState(0);
+  const [memPares, setMemPares] = useState([0, 0]);
+  const [memAviso, setMemAviso] = useState(null);       // 'par' | 'cambio'
 
-  // Etapa 4 · EL RITMO
+  // EL RITMO
   const [compases, setCompases] = useState([]);
   const [ritmoEval, setRitmoEval] = useState([]);
 
-  // Etapa 5 · EL OÍDO
+  // EL OÍDO / EL PENTAGRAMA
   const [oido, setOido] = useState([]);
   const [oidoIdx, setOidoIdx] = useState(0);
   const [oidoPick, setOidoPick] = useState(null);
   const [oidoAciertos, setOidoAciertos] = useState(0);
 
   const timerRef = useRef(null);
-  const puntajesRef = useRef([]);
+  const puntajesRef = useRef({});
   const etapaIdxRef = useRef(0);
+  const turnoRef = useRef(0);
+  const equiposRef = useRef([]);
   const lastMsgId = useRef("");
   const yaSincronizo = useRef(false);
 
@@ -346,11 +471,17 @@ export const AventuraDisplay = ({ curso }) => {
   const sexto = esSexto(curso);
   const bancoQuiz = esPrimero ? QUIZ_BANK_1BASICO : sexto ? QUIZ_BANK_6BASICO : QUIZ_BANK;
   const bancoMemorice = esPrimero ? MEMORICE_BANK_1BASICO : sexto ? MEMORICE_BANK_6BASICO : MEMORICE_BANK;
-  const intentosMax = MEMORICE_PARES + MEMORICE_INTENTOS_EXTRA;
+  const paresTablero = cartas.length / 2;
   const paresEncontrados = cartas.filter(c => c.matched).length / 2;
-  const equipoIds = new Set(equipo.map(s => s.id));
+  const jugadas = etapas.filter(e => etapaCompleta(puntajes, e.id)).length;
+  const equipoDe = new Map(equipos.flatMap((eq, t) => eq.map(s => [s.id, t])));
+  const turnoUI = EQUIPO_UI[turno];
+  // Equipo que está jugando ahora (en la memoria cambia durante la etapa)
+  const enJuego = ['etapa_intro', 'etapa_activa', 'turno_fin'].includes(fase)
+    ? (etapa.id === 'memoria' && fase === 'etapa_activa' ? memTurno : turno)
+    : null;
 
-  useEffect(() => { etapaIdxRef.current = etapaIdx; }, [etapaIdx]);
+  useEffect(() => { equiposRef.current = equipos; }, [equipos]);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const programar = (fn, ms) => {
@@ -367,36 +498,60 @@ export const AventuraDisplay = ({ curso }) => {
     return () => unsub();
   }, [curso]);
 
-  // ── Ruleta: arma el grupo de 4 ──────────────────────────────
-  const girarRuleta = useCallback(() => {
-    if (isSpinning || students.length === 0) return;
+  // ── Ruleta de equipos: primero el Equipo 1, después el Equipo 2 ──
+  const girarEquipo = useCallback(() => {
+    if (isSpinning || students.length === 0 || equipos.length >= 2) return;
     remove(ref(db, 'remoto/mensaje'));
+    const ocupados = new Set(equipos.flat().map(s => s.id));
+    const libres = students.filter(s => !ocupados.has(s.id));
+    if (libres.length === 0) return;
     setIsSpinning(true);
-    setFase('spinning');
+    setFase('spin_equipo');
     let ticks = 0;
     const interval = setInterval(() => {
-      setEquipo(shuffleArray([...students]).slice(0, TEAM_SIZE));
+      setRuletaEquipo(shuffleArray([...libres]).slice(0, TEAM_SIZE));
       if (ticks >= 30) {
         clearInterval(interval);
         // Prioriza a quienes aún no participan; si ya pasaron todos, rellena con el resto
-        const pendientes = shuffleArray(students.filter(s => !s.played));
-        const resto = shuffleArray(students.filter(s => s.played));
-        setEquipo([...pendientes, ...resto].slice(0, TEAM_SIZE));
-        setFase('equipo');
+        const pendientes = shuffleArray(libres.filter(s => !s.played));
+        const resto = shuffleArray(libres.filter(s => s.played));
+        const nuevo = [...pendientes, ...resto].slice(0, TEAM_SIZE);
+        setRuletaEquipo(nuevo);
+        setEquipos(prev => [...prev, nuevo]);
+        setFase('equipos');
         setIsSpinning(false);
       }
       ticks++;
     }, 80);
-  }, [students, isSpinning]);
+  }, [students, isSpinning, equipos]);
 
-  const comenzarAventura = useCallback(() => {
-    puntajesRef.current = [];
-    setPuntajes([]);
-    setEtapaIdx(0);
-    setFase('etapa_intro');
-  }, []);
+  // ── Ruleta de juegos: elige una etapa que aún no se juega ──
+  const girarJuego = useCallback(() => {
+    if (isSpinning || equipos.length < 2) return;
+    const restantes = etapas.map((_, i) => i).filter(i => !etapaCompleta(puntajesRef.current, etapas[i].id));
+    if (restantes.length === 0) return;
+    remove(ref(db, 'remoto/mensaje'));
+    setIsSpinning(true);
+    setFase('spin_juego');
+    const elegido = restantes[Math.floor(Math.random() * restantes.length)];
+    let ticks = 0;
+    const interval = setInterval(() => {
+      setRuletaJuego(restantes[Math.floor(Math.random() * restantes.length)]);
+      if (ticks >= 22) {
+        clearInterval(interval);
+        // Los equipos se turnan para partir: juego 1 parte el Equipo 1, juego 2 el Equipo 2, ...
+        const inicia = (etapas.length - restantes.length) % 2;
+        setRuletaJuego(elegido);
+        setEtapaIdx(elegido); etapaIdxRef.current = elegido;
+        setTurno(inicia); turnoRef.current = inicia;
+        setFase('etapa_intro');
+        setIsSpinning(false);
+      }
+      ticks++;
+    }, 110);
+  }, [isSpinning, equipos, etapas]);
 
-  // ── Preparar la etapa que viene ─────────────────────────────
+  // ── Preparar la etapa para el equipo de turno (contenido nuevo cada vez) ──
   const empezarEtapa = useCallback(() => {
     clearTimeout(timerRef.current);
     remove(ref(db, 'remoto/mensaje'));
@@ -417,18 +572,23 @@ export const AventuraDisplay = ({ curso }) => {
     }
 
     if (actual.id === 'saber') {
-      setQuiz(shuffleArray([...bancoQuiz]).slice(0, QUIZ_PREGUNTAS));
+      // Mazo sin repetición: cada equipo recibe preguntas que aún no han salido
+      setQuiz(sacarDelMazo(`${curso}:aventura:saber`, bancoQuiz, QUIZ_PREGUNTAS));
       setQuizIdx(0); setQuizPick(null); setQuizAciertos(0);
     }
 
     if (actual.id === 'memoria') {
-      const pares = shuffleArray([...bancoMemorice]).slice(0, MEMORICE_PARES);
-      const mazo = pares.flatMap(p => [
-        { key: `${p.id}-a`, pairId: p.id, cara: p.a },
-        { key: `${p.id}-b`, pairId: p.id, cara: p.b }
+      // Pares que no se repiten entre partidas y que no se confunden entre sí en el tablero
+      const pares = sacarDelMazo(`${curso}:aventura:memoria`, bancoMemorice, MEMORICE_PARES, p => p.c || []);
+      const mazo = pares.flatMap((p, n) => [
+        { key: `${p.id}-a`, pairId: p.id, parNum: n, lado: 'a', cara: p.a },
+        { key: `${p.id}-b`, pairId: p.id, parNum: n, lado: 'b', cara: p.b }
       ]);
       setCartas(shuffleArray(mazo).map(c => ({ ...c, matched: false })));
-      setVolteadas([]); setIntentos(0);
+      setVolteadas([]);
+      setMemTurno(turnoRef.current);
+      setMemPares([0, 0]);
+      setMemAviso(null);
     }
 
     if (actual.id === 'ritmo') {
@@ -443,81 +603,88 @@ export const AventuraDisplay = ({ curso }) => {
 
     if (actual.id === 'oido') {
       if (sexto) {
-        // EL PENTAGRAMA: nota en llave de Sol + 4 nombres posibles
-        const notas = shuffleArray([...NOTAS_PENTAGRAMA]).slice(0, PENTAGRAMA_RONDAS);
+        // EL PENTAGRAMA: redonda en llave de Sol + 4 nombres posibles (sin repetir nombre en la tanda)
+        const notas = sacarDelMazo(`${curso}:aventura:pentagrama`, NOTAS_LLAVE_SOL, PENTAGRAMA_RONDAS, n => [n.nombre]);
         setOido(notas.map(n => ({
           ...n,
           respuesta: n.nombre,
           opciones: shuffleArray([n.nombre, ...shuffleArray(NOMBRES_NOTAS.filter(x => x !== n.nombre)).slice(0, 3)])
         })));
       } else {
-        setOido(shuffleArray([...OIDO_ITEMS]).slice(0, OIDO_RONDAS)
+        setOido(sacarDelMazo(`${curso}:aventura:oido`, OIDO_ITEMS, OIDO_RONDAS)
           .map(i => ({ ...i, respuesta: i.altura, opciones: ['agudo', 'grave'] })));
       }
       setOidoIdx(0); setOidoPick(null); setOidoAciertos(0);
     }
 
     setFase('etapa_activa');
-  }, [bancoQuiz, bancoMemorice, sexto, etapas]);
+  }, [bancoQuiz, bancoMemorice, sexto, etapas, curso]);
 
-  // ── Cierre de etapa ─────────────────────────────────────────
-  const cerrarEtapa = useCallback((score) => {
+  // ── Guardar el puntaje (oculto) del turno ───────────────────
+  const anotar = useCallback((fila) => {
     clearTimeout(timerRef.current);
-    const idx = etapaIdxRef.current;
-    const acumulado = [...puntajesRef.current];
-    acumulado[idx] = score;
-    puntajesRef.current = acumulado;
-    setPuntajes(acumulado);
-    setUltimoPuntaje(score);
-    setFase('etapa_resultado');
-  }, []);
+    const id = etapas[etapaIdxRef.current].id;
+    const nuevo = { ...puntajesRef.current, [id]: fila };
+    puntajesRef.current = nuevo;
+    setPuntajes(nuevo);
+    setFase('turno_fin');
+  }, [etapas]);
 
-  const guardarPuntajes = useCallback((score) => {
+  const cerrarTurno = useCallback((score) => {
+    const id = etapas[etapaIdxRef.current].id;
+    const fila = [...(puntajesRef.current[id] || [null, null])];
+    fila[turnoRef.current] = score;
+    anotar(fila);
+  }, [etapas, anotar]);
+
+  // La memoria se juega una sola vez: cada equipo se lleva el % de pares que encontró
+  const cerrarMemoria = useCallback((pares, total) => {
+    anotar([porcentaje(pares[0], total), porcentaje(pares[1], total)]);
+  }, [anotar]);
+
+  const terminarPartida = useCallback(() => {
+    const ps = puntajesRef.current;
+    const tot = [0, 1].map(t =>
+      Math.round(etapas.reduce((acc, e) => acc + (ps[e.id]?.[t] || 0), 0) / etapas.length)
+    );
+    setTotales(tot);
     const cursoPath = curso.replace(/ /g, "_").toLowerCase();
-    equipo.forEach(miembro => {
+    equiposRef.current.forEach((eq, t) => eq.forEach(miembro => {
       const idx = NOMBRES_ESTUDIANTES[curso].indexOf(miembro.name);
-      if (idx !== -1) {
-        update(ref(db, `cursos/${cursoPath}/estudiantes/${idx}`), { points: score, played: true });
-      }
-    });
-  }, [curso, equipo]);
+      if (idx !== -1) update(ref(db, `cursos/${cursoPath}/estudiantes/${idx}`), { points: tot[t], played: true });
+    }));
+    setFase('final');
+  }, [etapas, curso]);
 
-  const siguienteEtapa = useCallback(() => {
-    const idx = etapaIdxRef.current;
-    if (idx >= etapas.length - 1) {
-      const logrados = puntajesRef.current;
-      const final = porcentaje(logrados.reduce((a, b) => a + (b || 0), 0), etapas.length * 100);
-      setPuntajeFinal(final);
-      guardarPuntajes(final);
-      setFase('final');
-    } else {
-      setEtapaIdx(idx + 1);
+  // Después de un turno: juega el otro equipo, o se gira otro juego, o termina la partida
+  const continuar = useCallback(() => {
+    const id = etapas[etapaIdxRef.current].id;
+    const fila = puntajesRef.current[id] || [];
+    const otro = 1 - turnoRef.current;
+    if (typeof fila[otro] !== 'number') {
+      setTurno(otro); turnoRef.current = otro;
       setFase('etapa_intro');
+      return;
     }
-  }, [guardarPuntajes, etapas]);
+    if (etapas.some(e => !etapaCompleta(puntajesRef.current, e.id))) setFase('equipos');
+    else terminarPartida();
+  }, [etapas, terminarPartida]);
 
-  const reintentarEtapa = useCallback(() => {
-    const acumulado = [...puntajesRef.current];
-    delete acumulado[etapaIdxRef.current];
-    puntajesRef.current = acumulado;
-    setPuntajes(acumulado);
-    empezarEtapa();
-  }, [empezarEtapa]);
-
-  const nuevoEquipo = useCallback(() => {
+  const nuevaPartida = useCallback(() => {
     clearTimeout(timerRef.current);
     remove(ref(db, 'remoto/mensaje'));
-    puntajesRef.current = [];
-    setPuntajes([]);
-    setEquipo([]);
-    setEtapaIdx(0);
-    setUltimoPuntaje(0);
-    setPuntajeFinal(0);
+    puntajesRef.current = {};
+    setPuntajes({});
+    setEquipos([]); equiposRef.current = [];
+    setRuletaEquipo([]);
+    setEtapaIdx(0); etapaIdxRef.current = 0;
+    setTurno(0); turnoRef.current = 0;
+    setTotales([0, 0]);
     setVozLineas(null);
     setFase('lobby');
   }, []);
 
-  // ── Etapa 1 · validación palabra por palabra ────────────────
+  // ── LA VOZ · validación palabra por palabra ─────────────────
   const validarPalabra = useCallback((esCorrecta) => {
     if (!vozLineas) return;
     let marcada = false;
@@ -530,32 +697,29 @@ export const AventuraDisplay = ({ curso }) => {
     }));
     if (!marcada) return;
     setVozLineas(nuevas);
-
-    // Avanza el foco cuando la línea actual queda completa
     const lineaActual = nuevas[vozLineaActiva];
     const completa = lineaActual?.every(w => !w.isHidden || w.isRevealed);
     if (completa && vozLineaActiva < nuevas.length - 1) setVozLineaActiva(vozLineaActiva + 1);
-
     const { total, revisadas, correctas } = contarOcultas(nuevas);
-    if (revisadas === total) programar(() => cerrarEtapa(porcentaje(correctas, total)), 1200);
-  }, [vozLineas, vozLineaActiva, cerrarEtapa]);
+    if (revisadas === total) programar(() => cerrarTurno(porcentaje(correctas, total)), 1200);
+  }, [vozLineas, vozLineaActiva, cerrarTurno]);
 
   const terminarVoz = useCallback(() => {
     const { total, correctas } = contarOcultas(vozLineas);
-    cerrarEtapa(total > 0 ? porcentaje(correctas, total) : 100);
-  }, [vozLineas, cerrarEtapa]);
+    cerrarTurno(total > 0 ? porcentaje(correctas, total) : 0);
+  }, [vozLineas, cerrarTurno]);
 
-  // ── Etapa 2 · cuestionario ──────────────────────────────────
+  // ── EL SABER · cuestionario ─────────────────────────────────
   const registrarQuiz = useCallback((acierto, opcionIdx) => {
     if (quizPick !== null) return;
     const aciertos = quizAciertos + (acierto ? 1 : 0);
     setQuizPick(opcionIdx);
     setQuizAciertos(aciertos);
     programar(() => {
-      if (quizIdx >= quiz.length - 1) cerrarEtapa(porcentaje(aciertos, quiz.length));
+      if (quizIdx >= quiz.length - 1) cerrarTurno(porcentaje(aciertos, quiz.length));
       else { setQuizIdx(i => i + 1); setQuizPick(null); }
     }, 1800);
-  }, [quiz, quizIdx, quizPick, quizAciertos, cerrarEtapa]);
+  }, [quiz, quizIdx, quizPick, quizAciertos, cerrarTurno]);
 
   const responderQuiz = useCallback((opcionIdx) => {
     const pregunta = quiz[quizIdx];
@@ -563,20 +727,20 @@ export const AventuraDisplay = ({ curso }) => {
     registrarQuiz(opcionIdx === pregunta.correct, opcionIdx);
   }, [quiz, quizIdx, registrarQuiz]);
 
-  // Desde el celular: marcar si el equipo respondió bien o mal.
-  // Al marcar error no se culpa a ninguna alternativa (-1): sólo se revela la correcta.
+  // Desde el celular: al marcar error no se culpa a ninguna alternativa (-1)
   const marcarQuizManual = useCallback((acierto) => {
     const pregunta = quiz[quizIdx];
     if (!pregunta) return;
     registrarQuiz(acierto, acierto ? pregunta.correct : -1);
   }, [quiz, quizIdx, registrarQuiz]);
 
-  const terminarQuiz = useCallback(() => cerrarEtapa(porcentaje(quizAciertos, quiz.length || 1)), [quizAciertos, quiz, cerrarEtapa]);
+  const terminarQuiz = useCallback(() => cerrarTurno(porcentaje(quizAciertos, quiz.length || 1)), [quizAciertos, quiz, cerrarTurno]);
 
-  // ── Etapa 3 · memorice ──────────────────────────────────────
+  // ── LA MEMORIA · tablero compartido por turnos ──────────────
+  // Par correcto → el equipo suma el par y sigue. Error → turno al otro equipo.
   const voltearCarta = useCallback((idx) => {
-    if (volteadas.length >= 2) return;
-    if (volteadas.includes(idx) || cartas[idx]?.matched) return;
+    if (volteadas.length >= 2 || memAviso) return;
+    if (volteadas.includes(idx) || !cartas[idx] || cartas[idx].matched) return;
 
     const abiertas = [...volteadas, idx];
     setVolteadas(abiertas);
@@ -584,26 +748,25 @@ export const AventuraDisplay = ({ curso }) => {
 
     const [a, b] = abiertas;
     const acierto = cartas[a].pairId === cartas[b].pairId;
-    const intentosUsados = intentos + 1;
-    setIntentos(intentosUsados);
+    const quien = memTurno;
+    setMemAviso(acierto ? 'par' : 'cambio');
 
     programar(() => {
       setVolteadas([]);
-      const mazo = acierto
-        ? cartas.map((c, i) => (i === a || i === b ? { ...c, matched: true } : c))
-        : cartas;
-      if (acierto) setCartas(mazo);
+      setMemAviso(null);
+      if (!acierto) { setMemTurno(1 - quien); return; }
+      const mazo = cartas.map((c, i) => (i === a || i === b ? { ...c, matched: true } : c));
+      const pares = [...memPares];
+      pares[quien] += 1;
+      setCartas(mazo);
+      setMemPares(pares);
+      if (mazo.every(c => c.matched)) programar(() => cerrarMemoria(pares, mazo.length / 2), 900);
+    }, acierto ? 1000 : 1600);
+  }, [volteadas, cartas, memTurno, memPares, memAviso, cerrarMemoria]);
 
-      const encontrados = mazo.filter(c => c.matched).length / 2;
-      if (encontrados === MEMORICE_PARES || intentosUsados >= intentosMax) {
-        programar(() => cerrarEtapa(porcentaje(encontrados, MEMORICE_PARES)), 700);
-      }
-    }, acierto ? 650 : 1100);
-  }, [volteadas, cartas, intentos, intentosMax, cerrarEtapa]);
+  const terminarMemorice = useCallback(() => cerrarMemoria(memPares, paresTablero || 1), [memPares, paresTablero, cerrarMemoria]);
 
-  const terminarMemorice = useCallback(() => cerrarEtapa(porcentaje(paresEncontrados, MEMORICE_PARES)), [paresEncontrados, cerrarEtapa]);
-
-  // ── Etapa 4 · eco rítmico ───────────────────────────────────
+  // ── EL RITMO · eco rítmico ──────────────────────────────────
   const validarCompas = useCallback((esCorrecto, compasIdx = null) => {
     const objetivo = compasIdx !== null ? compasIdx : ritmoEval.findIndex(v => v === null);
     if (objetivo < 0 || objetivo >= ritmoEval.length) return;
@@ -611,15 +774,15 @@ export const AventuraDisplay = ({ curso }) => {
     nuevas[objetivo] = esCorrecto;
     setRitmoEval(nuevas);
     if (nuevas.every(v => v !== null)) {
-      programar(() => cerrarEtapa(porcentaje(nuevas.filter(Boolean).length, nuevas.length)), 1000);
+      programar(() => cerrarTurno(porcentaje(nuevas.filter(Boolean).length, nuevas.length)), 1000);
     }
-  }, [ritmoEval, cerrarEtapa]);
+  }, [ritmoEval, cerrarTurno]);
 
   const terminarRitmo = useCallback(() => {
-    cerrarEtapa(porcentaje(ritmoEval.filter(Boolean).length, ritmoEval.length || 1));
-  }, [ritmoEval, cerrarEtapa]);
+    cerrarTurno(porcentaje(ritmoEval.filter(Boolean).length, ritmoEval.length || 1));
+  }, [ritmoEval, cerrarTurno]);
 
-  // ── Etapa 5 · agudo o grave ─────────────────────────────────
+  // ── EL OÍDO / EL PENTAGRAMA ─────────────────────────────────
   const responderOido = useCallback((respuesta) => {
     if (oidoPick !== null) return;
     const item = oido[oidoIdx];
@@ -629,10 +792,10 @@ export const AventuraDisplay = ({ curso }) => {
     setOidoPick(respuesta);
     setOidoAciertos(aciertos);
     programar(() => {
-      if (oidoIdx >= oido.length - 1) cerrarEtapa(porcentaje(aciertos, oido.length));
+      if (oidoIdx >= oido.length - 1) cerrarTurno(porcentaje(aciertos, oido.length));
       else { setOidoIdx(i => i + 1); setOidoPick(null); }
     }, 1300);
-  }, [oido, oidoIdx, oidoPick, oidoAciertos, cerrarEtapa]);
+  }, [oido, oidoIdx, oidoPick, oidoAciertos, cerrarTurno]);
 
   const marcarOidoManual = useCallback((acierto) => {
     const item = oido[oidoIdx];
@@ -640,18 +803,27 @@ export const AventuraDisplay = ({ curso }) => {
     responderOido(acierto ? item.respuesta : (item.opciones.find(o => o !== item.respuesta) || ''));
   }, [oido, oidoIdx, responderOido]);
 
-  const terminarOido = useCallback(() => cerrarEtapa(porcentaje(oidoAciertos, oido.length || 1)), [oidoAciertos, oido, cerrarEtapa]);
+  const terminarOido = useCallback(() => cerrarTurno(porcentaje(oidoAciertos, oido.length || 1)), [oidoAciertos, oido, cerrarTurno]);
 
-  // Tablero que ve el profe en el celular: número, estado y, sólo si ya
-  // está descubierta, qué hay en la carta.
+  // Tablero que ve el profe en el celular
   const tableroMemorice = useMemo(() => cartas.map((carta, idx) => {
     const abierta = volteadas.includes(idx) || carta.matched;
     return {
       n: idx + 1,
       e: carta.matched ? 'm' : volteadas.includes(idx) ? 'v' : 'o',
-      t: abierta ? (carta.cara.figure || carta.cara.text || carta.cara.emoji || '') : ''
+      t: abierta ? (carta.cara.staff !== undefined ? 'nota en pentagrama' : (carta.cara.figure || carta.cara.text || carta.cara.emoji || '')) : '',
+      l: carta.lado || 'a'
     };
   }), [cartas, volteadas]);
+
+  // Texto del botón "seguir" según lo que viene después del turno
+  const textoSiguiente = (() => {
+    if (fase !== 'turno_fin') return "";
+    const fila = puntajes[etapa.id] || [];
+    const otro = 1 - turno;
+    if (typeof fila[otro] !== 'number') return `TURNO DEL ${EQUIPO_UI[otro].nombre}`;
+    return jugadas < etapas.length ? 'GIRAR RULETA DE JUEGOS' : 'VER RESULTADO FINAL';
+  })();
 
   // ── Soplo al celular ────────────────────────────────────────
   useEffect(() => {
@@ -671,9 +843,9 @@ export const AventuraDisplay = ({ curso }) => {
         progreso = `${Math.min(quizIdx + 1, quiz.length)}/${quiz.length}`;
       }
       if (etapa.id === 'memoria') {
-        info = "Toca el número que canta el equipo";
-        ayuda = `${paresEncontrados} de ${MEMORICE_PARES} pares`;
-        progreso = `${Math.max(intentosMax - intentos, 0)} intentos restantes`;
+        info = "Toca los números que dice el equipo de turno";
+        ayuda = "";
+        progreso = `${paresEncontrados}/${paresTablero} pares`;
       }
       if (etapa.id === 'ritmo') {
         const pendiente = ritmoEval.findIndex(v => v === null);
@@ -688,34 +860,34 @@ export const AventuraDisplay = ({ curso }) => {
         progreso = `${Math.min(oidoIdx + 1, oido.length)}/${oido.length}`;
       }
     }
-
-    if (fase === 'etapa_intro') { info = etapa.instruccion; ayuda = ""; }
-    if (fase === 'etapa_resultado') { info = `Etapa ${etapaIdx + 1} terminada`; ayuda = `${ultimoPuntaje} puntos`; }
-    if (fase === 'final') { info = "Aventura completa"; ayuda = `${puntajeFinal} puntos`; }
+    if (fase === 'etapa_intro') info = etapa.instruccion;
 
     update(ref(db, 'estado'), {
       cursoActual: curso || "",
       modoActual: 'aventura',
       gameState: fase,
       avEtapaId: etapa.id,
-      avEtapaNum: etapaIdx + 1,
-      avEtapaTotal: etapas.length,
       avEtapaNombre: etapa.nombre,
       avEtapaSub: etapa.subtitulo,
-      avEquipo: equipo.map(s => s.name).join(' · ') || "",
+      avJugadas: `${jugadas}/${etapas.length}`,
+      avEquipo1: (equipos[0] || []).map(s => s.name).join(' · '),
+      avEquipo2: (equipos[1] || []).map(s => s.name).join(' · '),
+      avNumEquipos: equipos.length,
+      avTurno: enJuego === null ? -1 : enJuego,
       avInfo: info || "",
       avAyuda: ayuda || "",
       avProgreso: progreso || "",
-      avPuntaje: fase === 'final' ? puntajeFinal : ultimoPuntaje,
+      avSiguiente: textoSiguiente,
+      // Los puntajes sólo viajan al celular cuando la partida terminó
+      avTotales: fase === 'final' ? totales : [],
       avCartas: etapa.id === 'memoria' && fase === 'etapa_activa' ? tableroMemorice : []
     });
-  }, [fase, etapa, etapas.length, etapaIdx, equipo, curso, vozLineas, quiz, quizIdx, cartas, volteadas,
-      intentos, intentosMax, paresEncontrados, tableroMemorice, ritmoEval, oido, oidoIdx,
-      ultimoPuntaje, puntajeFinal]);
+  }, [fase, etapa, etapas.length, jugadas, equipos, curso, vozLineas, quiz, quizIdx, enJuego,
+      paresEncontrados, paresTablero, tableroMemorice, ritmoEval, oido, oidoIdx, textoSiguiente, totales]);
 
   // ── Listener del control remoto (refs para evitar closures viejas) ──
   const acciones = {
-    girarRuleta, comenzarAventura, empezarEtapa, siguienteEtapa, reintentarEtapa, nuevoEquipo,
+    girarEquipo, girarJuego, empezarEtapa, continuar, nuevaPartida,
     validarPalabra, terminarVoz, marcarQuizManual, terminarQuiz, terminarMemorice,
     validarCompas, terminarRitmo, marcarOidoManual, terminarOido, voltearCarta
   };
@@ -729,7 +901,6 @@ export const AventuraDisplay = ({ curso }) => {
   useEffect(() => {
     const unsub = onValue(ref(db, 'remoto/mensaje'), (snapshot) => {
       const data = snapshot.val();
-
       // Al montar, ignora mensajes de una sesión anterior en vez de re-ejecutarlos
       if (!yaSincronizo.current) {
         yaSincronizo.current = true;
@@ -744,12 +915,12 @@ export const AventuraDisplay = ({ curso }) => {
       const id = etapaIdRef.current;
 
       switch (data.texto) {
-        case 'AV_GIRAR': a.girarRuleta(); break;
-        case 'AV_COMENZAR': a.comenzarAventura(); break;
-        case 'AV_EMPEZAR': a.empezarEtapa(); break;
-        case 'AV_SIGUIENTE': a.siguienteEtapa(); break;
-        case 'AV_REINTENTAR': a.reintentarEtapa(); break;
-        case 'AV_NUEVO_EQUIPO': a.nuevoEquipo(); break;
+        case 'AV_GIRAR': a.girarEquipo(); break;
+        case 'AV_GIRAR_JUEGO': a.girarJuego(); break;
+        case 'AV_EMPEZAR': if (f === 'etapa_intro') a.empezarEtapa(); break;
+        case 'AV_SIGUIENTE': if (f === 'turno_fin') a.continuar(); break;
+        case 'AV_NUEVA_PARTIDA':
+        case 'AV_NUEVO_EQUIPO': a.nuevaPartida(); break;
         case 'AV_BIEN':
         case 'AV_ERROR': {
           if (f !== 'etapa_activa') break;
@@ -772,9 +943,7 @@ export const AventuraDisplay = ({ curso }) => {
         default: {
           // Memorice manejado desde el celular: AV_CARTA_3 da vuelta la carta 3
           const carta = /^AV_CARTA_(\d{1,2})$/.exec(data.texto || "");
-          if (carta && f === 'etapa_activa' && id === 'memoria') {
-            a.voltearCarta(Number(carta[1]) - 1);
-          }
+          if (carta && f === 'etapa_activa' && id === 'memoria') a.voltearCarta(Number(carta[1]) - 1);
           break;
         }
       }
@@ -789,24 +958,38 @@ export const AventuraDisplay = ({ curso }) => {
   const compasPendiente = ritmoEval.findIndex(v => v === null);
   const preguntaActual = quiz[quizIdx];
   const itemOido = oido[oidoIdx];
+  const juegoRuleta = etapas[ruletaJuego] || etapa;
+  const JuegoRuletaIcon = juegoRuleta.icon;
+  const partidas = Math.ceil(equiposDelCurso(curso) / 2);
+  const ganador = totales[0] === totales[1] ? null : totales[0] > totales[1] ? 0 : 1;
 
   return (
     <div className="flex flex-col h-full text-slate-900">
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 w-full px-2">
         <div className="lg:col-span-8 order-1 space-y-8">
 
-          {fase !== 'lobby' && fase !== 'spinning' && (
+          {fase !== 'lobby' && fase !== 'final' && <MarcadorVS equipos={equipos} activo={enJuego} />}
+          {equipos.length === 2 && fase !== 'final' && (
             <EtapaRuta etapas={etapas} etapaIdx={etapaIdx} puntajes={puntajes} fase={fase} />
           )}
 
           {/* ── LOBBY ─────────────────────────────────────── */}
           {fase === 'lobby' && (
             <div className="bg-white rounded-4rem p-16 sm:p-24 text-center shadow-2xl border flex flex-col items-center justify-center min-h-[600px] animate-in zoom-in">
-              <div className="bg-blue-100 p-12 rounded-full mb-10 text-blue-600"><Rocket size={110} /></div>
-              <h2 className="text-5xl font-black text-slate-900 mb-4 uppercase italic">Aventura Musical</h2>
+              <div className="bg-blue-100 p-12 rounded-full mb-10 text-blue-600"><Swords size={110} /></div>
+              <h2 className="text-5xl font-black text-slate-900 mb-4 uppercase italic">Aventura Musical · VS</h2>
               <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-10">
-                {etapas.length} etapas · equipos de {TEAM_SIZE}
+                Equipo 1 vs Equipo 2 · {etapas.length} juegos · equipos de {TEAM_SIZE}
               </p>
+              {sexto && (
+                <BancoAlcance
+                  partidas={partidas}
+                  items={[
+                    { nombre: 'preguntas', total: bancoQuiz.length, porPartida: QUIZ_PREGUNTAS * 2, quedan: quedanEnMazo(`${curso}:aventura:saber`, bancoQuiz) },
+                    { nombre: 'pares de memorice', total: bancoMemorice.length, porPartida: MEMORICE_PARES, quedan: quedanEnMazo(`${curso}:aventura:memoria`, bancoMemorice) }
+                  ]}
+                />
+              )}
               <div className="flex flex-wrap justify-center gap-3 mb-14">
                 {etapas.map(e => {
                   const I = e.icon;
@@ -818,25 +1001,23 @@ export const AventuraDisplay = ({ curso }) => {
                 })}
               </div>
               <button
-                onClick={girarRuleta}
+                onClick={girarEquipo}
                 disabled={students.length === 0}
                 className={`text-white text-3xl font-black px-20 py-10 rounded-3rem border-b-18 shadow-2xl transition-all uppercase italic ${
-                  students.length === 0
-                    ? 'bg-slate-300 border-slate-400 cursor-wait animate-pulse'
-                    : 'bg-blue-600 border-blue-900 active:scale-95'
+                  students.length === 0 ? 'bg-slate-300 border-slate-400 cursor-wait animate-pulse' : `${EQUIPO_UI[0].bg} ${EQUIPO_UI[0].border} active:scale-95`
                 }`}
               >
-                {students.length === 0 ? 'CARGANDO CURSO...' : 'GIRAR RULETA DE EQUIPOS'}
+                {students.length === 0 ? 'CARGANDO CURSO...' : 'GIRAR RULETA · EQUIPO 1'}
               </button>
             </div>
           )}
 
-          {/* ── RULETA GIRANDO ────────────────────────────── */}
-          {fase === 'spinning' && (
-            <div className="bg-slate-900 rounded-4rem p-16 text-center flex flex-col items-center justify-center min-h-[600px] border-15 border-slate-800 text-white">
-              <Users size={60} className="mb-10 text-blue-400 animate-pulse" />
+          {/* ── RULETA DE EQUIPO ──────────────────────────── */}
+          {fase === 'spin_equipo' && (
+            <div className="bg-slate-900 rounded-4rem p-16 text-center flex flex-col items-center justify-center min-h-[520px] border-15 border-slate-800 text-white">
+              <p className={`font-black uppercase italic text-3xl mb-10 ${EQUIPO_UI[equipos.length].text}`}>{EQUIPO_UI[equipos.length].nombre}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
-                {equipo.map((s, i) => (
+                {ruletaEquipo.map((s, i) => (
                   <div key={`${s.id}-${i}`} className="bg-slate-800 rounded-3xl py-8 px-6 animate-in fade-in zoom-in duration-75">
                     <span className="text-2xl sm:text-3xl font-black italic uppercase truncate block">{s.name}</span>
                   </div>
@@ -845,39 +1026,68 @@ export const AventuraDisplay = ({ curso }) => {
             </div>
           )}
 
-          {/* ── EQUIPO LISTO ──────────────────────────────── */}
-          {fase === 'equipo' && (
-            <div className="bg-blue-600 border-blue-900 rounded-4rem p-14 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[600px] border-b-20 animate-in zoom-in">
-              <p className="text-2xl font-bold opacity-70 uppercase tracking-widest mb-10 italic">Equipo de la aventura</p>
+          {/* ── EQUIPOS SORTEADOS / ENTRE JUEGOS ──────────── */}
+          {fase === 'equipos' && equipos.length === 1 && (
+            <div className={`${EQUIPO_UI[0].bg} ${EQUIPO_UI[0].border} rounded-4rem p-14 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
+              <p className="text-2xl font-bold opacity-80 uppercase tracking-widest mb-10 italic">Equipo 1 listo</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 w-full mb-14">
-                {equipo.map((s, i) => (
-                  <div key={s.id} className="bg-white/10 rounded-3xl py-7 px-6 flex items-center gap-4 border-b-4 border-white/10">
-                    <span className="bg-white text-blue-700 w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center font-black text-xl">{i + 1}</span>
+                {equipos[0].map((s, i) => (
+                  <div key={s.id} className="bg-white/10 rounded-3xl py-6 px-6 flex items-center gap-4 border-b-4 border-white/10">
+                    <span className="bg-white text-slate-900 w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center font-black text-xl">{i + 1}</span>
                     <span className="text-2xl font-black italic uppercase truncate">{s.name}</span>
                   </div>
                 ))}
               </div>
-              <button onClick={comenzarAventura} className="bg-white text-blue-700 px-16 py-10 rounded-3xl font-black text-4xl sm:text-5xl shadow-2xl hover:scale-105 transition-all italic uppercase">
-                ¡COMENZAR!
+              <button onClick={girarEquipo} className={`${EQUIPO_UI[1].bg} ${EQUIPO_UI[1].border} border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase`}>
+                GIRAR RULETA · EQUIPO 2
               </button>
             </div>
           )}
 
-          {/* ── PRESENTACIÓN DE LA ETAPA ──────────────────── */}
+          {fase === 'equipos' && equipos.length === 2 && (
+            <div className="bg-white rounded-4rem p-14 text-center shadow-2xl border flex flex-col items-center justify-center min-h-[460px] animate-in zoom-in">
+              <div className="bg-slate-900 text-white p-8 rounded-full mb-8"><Dices size={70} /></div>
+              <h2 className="text-4xl sm:text-5xl font-black uppercase italic mb-3">
+                {jugadas === 0 ? '¡Que empiece el duelo!' : `Juego ${jugadas} terminado`}
+              </h2>
+              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-12">
+                Quedan {etapas.length - jugadas} juegos · los puntajes se revelan al final
+              </p>
+              <button onClick={girarJuego} className="bg-slate-900 border-slate-950 border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+                GIRAR RULETA DE JUEGOS
+              </button>
+            </div>
+          )}
+
+          {/* ── RULETA DE JUEGOS ──────────────────────────── */}
+          {fase === 'spin_juego' && (
+            <div className={`${juegoRuleta.bg} rounded-4rem p-16 text-center flex flex-col items-center justify-center min-h-[460px] text-white shadow-2xl transition-colors`}>
+              <div key={ruletaJuego} className="flex flex-col items-center animate-in zoom-in duration-75">
+                <div className="bg-white/15 p-10 rounded-full mb-8"><JuegoRuletaIcon size={90} /></div>
+                <h2 className="text-6xl font-black uppercase italic drop-shadow-xl">{juegoRuleta.nombre}</h2>
+              </div>
+            </div>
+          )}
+
+          {/* ── PRESENTACIÓN DEL JUEGO PARA EL EQUIPO DE TURNO ── */}
           {fase === 'etapa_intro' && (
-            <div className={`${etapa.bg} ${etapa.border} rounded-4rem p-16 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
-              <p className="text-xl font-black opacity-70 uppercase tracking-[0.4em] mb-8 italic">Etapa {etapaIdx + 1} de {etapas.length}</p>
-              <div className="bg-white/15 p-10 rounded-full mb-8"><EtapaIcon size={90} /></div>
-              <h2 className="text-6xl font-black uppercase italic mb-3 drop-shadow-xl">{etapa.nombre}</h2>
-              <p className="text-2xl font-black uppercase italic opacity-80 mb-10">{etapa.subtitulo}</p>
-              <p className="text-xl sm:text-2xl font-bold max-w-3xl leading-relaxed opacity-90 mb-12">{etapa.instruccion}</p>
+            <div className={`${etapa.bg} ${etapa.border} rounded-4rem p-14 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
+              <div className="bg-white/15 p-8 rounded-full mb-6"><EtapaIcon size={80} /></div>
+              <h2 className="text-6xl font-black uppercase italic mb-2 drop-shadow-xl">{etapa.nombre}</h2>
+              <p className="text-2xl font-black uppercase italic opacity-80 mb-8">{etapa.subtitulo}</p>
+              <div className={`${turnoUI.bg} ${turnoUI.border} border-b-8 rounded-full px-10 py-4 mb-8 shadow-xl`}>
+                <span className="text-2xl sm:text-3xl font-black uppercase italic">
+                  {etapa.id === 'memoria' ? `Comienza el ${turnoUI.nombre}` : `Turno del ${turnoUI.nombre}`}
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-bold max-w-3xl leading-relaxed opacity-90 mb-10">{etapa.instruccion}</p>
               <button onClick={empezarEtapa} className="bg-white text-slate-900 px-16 py-8 rounded-3xl font-black text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
-                EMPEZAR ETAPA
+                EMPEZAR
               </button>
             </div>
           )}
 
-          {/* ── ETAPA ACTIVA ──────────────────────────────── */}
+          {/* ── JUEGO EN CURSO ────────────────────────────── */}
           {fase === 'etapa_activa' && (
             <div className="space-y-8 animate-in fade-in">
               <div className={`p-8 rounded-[3.5rem] flex justify-between items-center border-b-8 shadow-2xl bg-slate-900 ${etapa.border}`}>
@@ -885,15 +1095,15 @@ export const AventuraDisplay = ({ curso }) => {
                   <div className={`${etapa.bg} w-16 h-16 shrink-0 rounded-3xl flex items-center justify-center shadow-2xl`}><EtapaIcon size={36} /></div>
                   <div className="min-w-0">
                     <h3 className="text-3xl sm:text-4xl font-black uppercase italic truncate">{etapa.nombre}</h3>
-                    <span className="text-[10px] font-black uppercase opacity-60 tracking-widest">Etapa {etapaIdx + 1} / {etapas.length} · {etapa.subtitulo}</span>
+                    <span className="text-[10px] font-black uppercase opacity-60 tracking-widest">{etapa.subtitulo}</span>
                   </div>
                 </div>
-                <div className="text-white/40 font-black uppercase italic text-xs tracking-widest text-right shrink-0 hidden sm:block">
-                  {equipo.length} jugadores
+                <div className={`${EQUIPO_UI[enJuego ?? 0].bg} text-white px-6 py-3 rounded-full font-black uppercase italic text-sm shrink-0 shadow-xl`}>
+                  Juega {EQUIPO_UI[enJuego ?? 0].nombre}
                 </div>
               </div>
 
-              {/* Etapa 1 · LA VOZ */}
+              {/* LA VOZ */}
               {etapa.id === 'voz' && (
                 <>
                   <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[420px] text-center">
@@ -923,7 +1133,7 @@ export const AventuraDisplay = ({ curso }) => {
                 </>
               )}
 
-              {/* Etapa 2 · EL SABER */}
+              {/* EL SABER */}
               {etapa.id === 'saber' && preguntaActual && (
                 <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[520px] flex flex-col justify-center">
                   <div className="flex items-center justify-between mb-10">
@@ -960,31 +1170,48 @@ export const AventuraDisplay = ({ curso }) => {
                 </div>
               )}
 
-              {/* Etapa 3 · LA MEMORIA */}
+              {/* LA MEMORIA · tablero compartido */}
               {etapa.id === 'memoria' && (
-                <div className="bg-white p-8 sm:p-14 rounded-4rem shadow-2xl border">
-                  <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
+                <div className="bg-white p-8 sm:p-12 rounded-4rem shadow-2xl border">
+                  <div className={`mb-6 rounded-3xl px-8 py-5 text-center text-white font-black uppercase italic text-2xl sm:text-3xl shadow-xl transition-all ${
+                    memAviso === 'par' ? 'bg-green-600' : memAviso === 'cambio' ? 'bg-slate-800' : EQUIPO_UI[memTurno].bg
+                  }`}>
+                    {memAviso === 'par' ? `¡Par correcto! El ${EQUIPO_UI[memTurno].nombre} sigue jugando`
+                      : memAviso === 'cambio' ? `No es par · turno del ${EQUIPO_UI[1 - memTurno].nombre}`
+                      : `Turno del ${EQUIPO_UI[memTurno].nombre}`}
+                  </div>
+                  <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
                     <span className="bg-amber-100 text-amber-600 px-6 py-3 rounded-full font-black uppercase italic text-xs tracking-widest">
-                      {paresEncontrados} / {MEMORICE_PARES} pares
+                      {paresEncontrados} / {paresTablero} pares encontrados
                     </span>
-                    <span className={`px-6 py-3 rounded-full font-black uppercase italic text-xs tracking-widest ${intentosMax - intentos <= 2 ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-slate-100 text-slate-500'}`}>
-                      {Math.max(intentosMax - intentos, 0)} intentos restantes
+                    <span className="font-black uppercase italic text-slate-500 text-sm tracking-wide">
+                      Den vuelta un <span className="text-amber-600">CONCEPTO</span> y busquen su <span className="text-indigo-600">SIGNIFICADO</span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-4 gap-3 sm:gap-4">
                     {cartas.map((carta, idx) => {
                       const abierta = volteadas.includes(idx) || carta.matched;
+                      const esConcepto = carta.lado === 'a';
+                      const colorPar = COLORES_PAR[carta.parNum % COLORES_PAR.length];
                       return (
                         <button
                           key={carta.key}
                           onClick={() => voltearCarta(idx)}
                           disabled={abierta}
-                          className={`aspect-square rounded-3xl border-b-8 flex items-center justify-center p-3 transition-all ${
+                          className={`relative aspect-square rounded-3xl border-b-8 flex flex-col items-center justify-center p-3 pt-8 transition-all ${
                             carta.matched ? 'bg-green-50 border-green-500 ring-4 ring-green-500/30'
-                            : abierta ? 'bg-white border-amber-500 shadow-xl scale-105'
-                            : 'bg-amber-500 border-amber-700 hover:bg-amber-400 active:scale-95'
+                            : abierta ? `bg-white shadow-xl scale-105 ${esConcepto ? 'border-amber-500' : 'border-indigo-500'}`
+                            : esConcepto ? 'bg-amber-500 border-amber-700 hover:bg-amber-400 active:scale-95'
+                            : 'bg-indigo-500 border-indigo-800 hover:bg-indigo-400 active:scale-95'
                           }`}
                         >
+                          <span className={`absolute top-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest ${
+                            carta.matched ? `${colorPar} text-white`
+                            : abierta ? (esConcepto ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700')
+                            : 'bg-white/25 text-white'
+                          }`}>
+                            {carta.matched ? `Par ${carta.parNum + 1}` : esConcepto ? 'Concepto' : 'Significado'}
+                          </span>
                           {abierta
                             ? <CaraCarta cara={carta.cara} />
                             : <span className="text-5xl sm:text-6xl font-black italic text-white drop-shadow">{idx + 1}</span>}
@@ -995,7 +1222,7 @@ export const AventuraDisplay = ({ curso }) => {
                 </div>
               )}
 
-              {/* Etapa 4 · EL RITMO */}
+              {/* EL RITMO */}
               {etapa.id === 'ritmo' && (
                 <>
                   <div className="bg-white p-8 sm:p-14 rounded-4rem shadow-2xl border space-y-6">
@@ -1030,7 +1257,7 @@ export const AventuraDisplay = ({ curso }) => {
                 </>
               )}
 
-              {/* Etapa 5 · EL OÍDO */}
+              {/* EL OÍDO / EL PENTAGRAMA */}
               {etapa.id === 'oido' && itemOido && (
                 <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[520px] flex flex-col items-center justify-center">
                   <span className="font-mono font-black text-slate-300 text-2xl mb-6">{oidoIdx + 1}/{oido.length}</span>
@@ -1038,7 +1265,7 @@ export const AventuraDisplay = ({ curso }) => {
                     <>
                       <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-4">¿Qué nota es? · Llave de Sol</p>
                       <div key={oidoIdx} className="w-full flex justify-center mb-10 animate-in zoom-in">
-                        <Pentagrama pos={itemOido.pos} color={oidoPick === null ? '#0f172a' : oidoPick === itemOido.respuesta ? '#16a34a' : '#dc2626'} />
+                        <Pentagrama pos={itemOido.pos} figura="redonda" color={oidoPick === null ? '#0f172a' : oidoPick === itemOido.respuesta ? '#16a34a' : '#dc2626'} />
                       </div>
                     </>
                   ) : (
@@ -1073,68 +1300,61 @@ export const AventuraDisplay = ({ curso }) => {
             </div>
           )}
 
-          {/* ── RESULTADO DE LA ETAPA ─────────────────────── */}
-          {fase === 'etapa_resultado' && (
-            <div className="bg-white rounded-5rem p-14 text-center shadow-2xl min-h-[560px] border border-slate-100 flex flex-col items-center justify-center animate-in zoom-in">
-              <p className="text-slate-400 font-black uppercase tracking-[0.4em] text-xs italic mb-6">Etapa {etapaIdx + 1} · {etapa.nombre}</p>
-              <Estrellas cantidad={estrellas(ultimoPuntaje)} size="text-6xl" />
-              <div className={`text-white px-16 py-8 rounded-4rem text-[7rem] font-mono font-black my-8 shadow-2xl leading-none ${ultimoPuntaje >= APROBACION ? 'bg-green-600' : 'bg-red-600'}`}>
-                {ultimoPuntaje}
-              </div>
-              <h2 className="text-4xl font-black uppercase italic mb-12">
-                {ultimoPuntaje >= APROBACION ? '¡ETAPA SUPERADA!' : 'ETAPA NO SUPERADA'}
+          {/* ── FIN DEL TURNO (sin puntajes) ──────────────── */}
+          {fase === 'turno_fin' && (
+            <div className="bg-white rounded-5rem p-14 text-center shadow-2xl min-h-[460px] border border-slate-100 flex flex-col items-center justify-center animate-in zoom-in">
+              <p className="text-slate-400 font-black uppercase tracking-[0.4em] text-xs italic mb-6">{etapa.nombre}</p>
+              <div className="text-8xl mb-6">🎵</div>
+              <h2 className="text-4xl sm:text-5xl font-black uppercase italic mb-3">
+                {etapa.id === 'memoria' ? '¡Tablero completo!' : `¡Terminó el turno del ${turnoUI.nombre}!`}
               </h2>
-              <div className="flex flex-col sm:flex-row gap-5 w-full">
-                <button onClick={reintentarEtapa} className="flex-1 bg-slate-100 text-slate-600 px-10 py-7 rounded-3xl font-black text-xl italic uppercase border-b-8 border-slate-300 hover:bg-slate-200 transition-all flex items-center justify-center gap-3">
-                  <RefreshCw size={24} /> REINTENTAR
-                </button>
-                <button onClick={siguienteEtapa} className="flex-[2] bg-slate-900 text-white px-10 py-7 rounded-3xl font-black text-2xl sm:text-3xl italic uppercase border-b-8 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-3">
-                  {etapaIdx >= etapas.length - 1 ? <><Trophy size={30} /> VER RESULTADO FINAL</> : <><SkipForward size={30} /> SIGUIENTE ETAPA</>}
-                </button>
-              </div>
+              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-12">Los puntajes se revelan al final de la partida</p>
+              <button onClick={continuar} className="w-full bg-slate-900 text-white px-10 py-8 rounded-3xl font-black text-2xl sm:text-3xl italic uppercase border-b-8 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-3">
+                {textoSiguiente === 'VER RESULTADO FINAL' ? <Trophy size={30} /> : <SkipForward size={30} />} {textoSiguiente}
+              </button>
             </div>
           )}
 
-          {/* ── FINAL DE LA AVENTURA ──────────────────────── */}
+          {/* ── RESULTADO FINAL: recién aquí se ven los puntajes ── */}
           {fase === 'final' && (
-            <div className="bg-white rounded-5rem p-14 text-center shadow-2xl border border-slate-100 animate-in zoom-in">
-              {(() => { const m = medalla(puntajeFinal); return (
-                <>
-                  <div className="text-[9rem] leading-none mb-2 animate-bounce">{m.emoji}</div>
-                  <h2 className={`${m.bg} ${m.border} border-b-8 text-slate-900 inline-block px-12 py-5 rounded-full text-2xl sm:text-3xl font-black uppercase italic mb-10 shadow-xl`}>{m.nombre}</h2>
-                </>
-              ); })()}
+            <div className="bg-white rounded-5rem p-10 sm:p-14 text-center shadow-2xl border border-slate-100 animate-in zoom-in">
+              <div className="text-[8rem] leading-none mb-2 animate-bounce">{ganador === null ? '🤝' : '🏆'}</div>
+              <h2 className={`inline-block px-12 py-5 rounded-full text-3xl sm:text-4xl font-black uppercase italic mb-10 shadow-xl text-white ${ganador === null ? 'bg-slate-700' : EQUIPO_UI[ganador].bg}`}>
+                {ganador === null ? '¡EMPATE!' : `¡GANA EL ${EQUIPO_UI[ganador].nombre}!`}
+              </h2>
 
-              <div className="bg-slate-900 text-white px-16 py-10 rounded-4rem text-[8rem] font-mono font-black mb-10 shadow-2xl leading-none">{puntajeFinal}</div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 mb-10">
-                {etapas.map((e, idx) => {
-                  const I = e.icon;
-                  const p = puntajes[idx] ?? 0;
-                  return (
-                    <div key={e.id} className="bg-slate-50 rounded-3xl p-5 border-b-4 border-slate-200">
-                      <I size={26} className={`mx-auto mb-2 ${e.text}`} />
-                      <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1 truncate">{e.nombre}</p>
-                      <p className="font-mono font-black text-2xl text-slate-800">{p}</p>
-                      <Estrellas cantidad={estrellas(p)} size="text-xs" />
-                    </div>
-                  );
-                })}
+              <div className="grid grid-cols-2 gap-6 mb-10">
+                {[0, 1].map(t => (
+                  <div key={t} className={`rounded-4rem p-8 border-b-12 ${EQUIPO_UI[t].bg} ${EQUIPO_UI[t].border} text-white ${ganador === t ? 'ring-8 ring-yellow-400' : ''}`}>
+                    <p className="font-black uppercase italic text-xl mb-2">{EQUIPO_UI[t].nombre}</p>
+                    <p className="text-7xl sm:text-8xl font-mono font-black leading-none mb-4">{totales[t]}</p>
+                    <p className="text-xs font-black uppercase opacity-80 leading-snug">{(equipos[t] || []).map(s => s.name).join(' · ')}</p>
+                  </div>
+                ))}
               </div>
 
-              <div className="bg-blue-50 rounded-3rem p-8 mb-10">
-                <p className="text-blue-400 font-black uppercase tracking-[0.3em] text-[10px] italic mb-4 flex items-center justify-center gap-2"><Sparkles size={14} /> Puntos guardados para el equipo</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {equipo.map(s => (
-                    <div key={s.id} className="bg-white rounded-2xl py-4 px-5 font-black uppercase italic text-slate-700 truncate flex items-center gap-3">
-                      <Medal size={18} className="text-blue-500 shrink-0" /> {s.name}
-                    </div>
-                  ))}
+              <div className="bg-slate-50 rounded-3rem p-6 mb-10">
+                <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-3 items-center text-left">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Juego</span>
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${EQUIPO_UI[0].text}`}>Eq. 1</span>
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${EQUIPO_UI[1].text}`}>Eq. 2</span>
+                  {etapas.map(e => {
+                    const I = e.icon;
+                    const [p1, p2] = puntajes[e.id] || [0, 0];
+                    return (
+                      <React.Fragment key={e.id}>
+                        <span className="flex items-center gap-3 font-black uppercase italic text-slate-700"><I size={20} className={e.text} /> {e.nombre}</span>
+                        <span className={`font-mono font-black text-2xl text-right ${p1 > p2 ? EQUIPO_UI[0].text : 'text-slate-400'}`}>{p1}</span>
+                        <span className={`font-mono font-black text-2xl text-right ${p2 > p1 ? EQUIPO_UI[1].text : 'text-slate-400'}`}>{p2}</span>
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
               </div>
 
-              <button onClick={nuevoEquipo} className="w-full bg-blue-600 text-white px-10 py-9 rounded-3rem font-black text-3xl sm:text-4xl italic uppercase border-b-12 border-blue-900 hover:scale-105 transition-all flex items-center justify-center gap-4">
-                <Users size={38} /> NUEVO EQUIPO
+              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-[10px] italic mb-6 flex items-center justify-center gap-2"><Sparkles size={14} /> Puntos guardados en el ranking</p>
+              <button onClick={nuevaPartida} className="w-full bg-slate-900 text-white px-10 py-9 rounded-3rem font-black text-3xl sm:text-4xl italic uppercase border-b-12 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-4">
+                <Swords size={38} /> NUEVA PARTIDA
               </button>
             </div>
           )}
@@ -1147,18 +1367,23 @@ export const AventuraDisplay = ({ curso }) => {
               <h3 className="font-black uppercase text-xl italic flex items-center gap-4"><Trophy className="text-yellow-400" size={32} /> RANKING</h3>
             </div>
             <div className="max-h-125 lg:max-h-[750px] overflow-y-auto scrollbar-hide bg-white">
-              {[...students].sort((a, b) => (b.points || 0) - (a.points || 0) || a.id - b.id).map((s, idx) => (
-                <div key={s.id} className={`px-10 py-6 border-b flex items-center justify-between transition-all ${equipoIds.has(s.id) ? 'bg-blue-50 scale-105 z-10 shadow-xl' : 'hover:bg-slate-50'}`}>
-                  <div className="flex items-center gap-6">
-                    <span className={`text-2xl font-black w-10 ${idx < 3 ? 'text-blue-600 text-4xl' : 'text-slate-100'}`}>{idx + 1}</span>
-                    <div className="flex flex-col">
-                      <span className="font-black uppercase text-lg truncate w-32 leading-none mb-1 italic">{s.name}</span>
-                      <span className={`text-[9px] font-black tracking-widest ${s.played ? 'text-green-500' : 'text-slate-400'}`}>{s.played ? 'PARTICIPÓ ✓' : 'PENDIENTE'}</span>
+              {[...students].sort((a, b) => (b.points || 0) - (a.points || 0) || a.id - b.id).map((s, idx) => {
+                const t = equipoDe.get(s.id);
+                return (
+                  <div key={s.id} className={`px-10 py-6 border-b flex items-center justify-between transition-all ${t !== undefined ? `${EQUIPO_UI[t].soft} scale-105 z-10 shadow-xl` : 'hover:bg-slate-50'}`}>
+                    <div className="flex items-center gap-6">
+                      <span className={`text-2xl font-black w-10 ${idx < 3 ? 'text-blue-600 text-4xl' : 'text-slate-100'}`}>{idx + 1}</span>
+                      <div className="flex flex-col">
+                        <span className="font-black uppercase text-lg truncate w-32 leading-none mb-1 italic">{s.name}</span>
+                        <span className={`text-[9px] font-black tracking-widest ${t !== undefined ? EQUIPO_UI[t].text : s.played ? 'text-green-500' : 'text-slate-400'}`}>
+                          {t !== undefined ? EQUIPO_UI[t].nombre : s.played ? 'PARTICIPÓ ✓' : 'PENDIENTE'}
+                        </span>
+                      </div>
                     </div>
+                    <div className="text-right font-mono font-black text-3xl text-slate-800">{s.played ? (s.points || 0) : 0}</div>
                   </div>
-                  <div className="text-right font-mono font-black text-3xl text-slate-800">{s.played ? (s.points || 0) : 0}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1168,13 +1393,13 @@ export const AventuraDisplay = ({ curso }) => {
 };
 
 // ==========================================
-// 6. VISTA CELULAR: CONTROL DE LA AVENTURA
+// 6. VISTA CELULAR: CONTROL DE LA AVENTURA VS
 // ==========================================
 const Panel = ({ children }) => (
   <div className="bg-white/5 border-2 border-dashed border-white/20 p-6 rounded-3xl mb-4 text-left">{children}</div>
 );
 
-// Grilla 1-12 que replica el memorice en el celular: el profe toca el número
+// Grilla que replica el memorice en el celular: el profe toca el número
 // que canta el equipo y la carta se da vuelta en la pantalla grande.
 const TableroMemorice = ({ cartas, sendAction }) => {
   const mazo = Array.isArray(cartas) ? cartas.filter(Boolean) : [];
@@ -1197,9 +1422,10 @@ const TableroMemorice = ({ cartas, sendAction }) => {
             disabled={inerte}
             className={`aspect-square rounded-2xl border-b-4 flex flex-col items-center justify-center p-1 transition-all ${
               lista ? 'bg-green-700 border-green-900 text-green-200'
-              : arriba ? 'bg-amber-500 border-amber-700 text-white'
+              : arriba ? 'bg-white border-slate-400 text-slate-900'
               : bloqueado ? 'bg-slate-800 border-slate-900 text-slate-600'
-              : 'bg-slate-700 border-slate-900 text-white active:scale-95'
+              : carta.l === 'b' ? 'bg-indigo-600 border-indigo-900 text-white active:scale-95'
+              : 'bg-amber-500 border-amber-700 text-white active:scale-95'
             }`}
           >
             <span className="text-xl font-black italic leading-none">{lista ? '✓' : carta.n}</span>
@@ -1215,40 +1441,59 @@ export const AventuraRemote = ({ appState, sendAction }) => {
   const fase = appState.gameState;
   const etapaId = appState.avEtapaId;
   const usaBienError = ['voz', 'ritmo', 'saber', 'oido'].includes(etapaId);
+  const turno = Number(appState.avTurno);
+  const ui = EQUIPO_UI[turno];
+  const numEquipos = Number(appState.avNumEquipos) || 0;
+  const totales = Array.isArray(appState.avTotales) ? appState.avTotales : [];
 
   return (
     <div className="space-y-5">
-      <div className="bg-blue-600/20 border border-blue-500/40 rounded-2xl px-5 py-3 flex items-center justify-between">
-        <span className="text-blue-300 text-[10px] font-black uppercase tracking-widest">Aventura</span>
-        <span className="text-white text-[10px] font-black uppercase italic truncate ml-3">{appState.avEquipo || 'Sin equipo'}</span>
+      <div className="grid grid-cols-2 gap-2">
+        {[appState.avEquipo1, appState.avEquipo2].map((nombres, t) => (
+          <div key={t} className={`rounded-2xl px-3 py-2 border ${turno === t ? `${EQUIPO_UI[t].bg} border-transparent` : 'bg-white/5 border-white/10'}`}>
+            <p className="text-[9px] font-black uppercase tracking-widest text-white/70">{EQUIPO_UI[t].nombre}{turno === t ? ' · juega' : ''}</p>
+            <p className="text-[9px] font-bold uppercase text-white leading-tight line-clamp-2">{nombres || 'Por sortear'}</p>
+          </div>
+        ))}
       </div>
 
       {fase === 'lobby' && (
-        <ActionButton onClick={() => sendAction("AV_GIRAR")} bg="bg-blue-600" border="border-blue-900" py="py-10" fontSize="text-2xl" icon={Users} iconSize={30}>
-          GIRAR RULETA DE EQUIPOS
+        <ActionButton onClick={() => sendAction("AV_GIRAR")} bg="bg-rose-600" border="border-rose-900" py="py-10" fontSize="text-2xl" icon={Users} iconSize={30}>
+          GIRAR RULETA · EQUIPO 1
         </ActionButton>
       )}
 
-      {fase === 'equipo' && (
+      {(fase === 'spin_equipo' || fase === 'spin_juego') && (
+        <p className="text-center text-slate-500 font-black uppercase text-[10px] tracking-widest italic py-10 animate-pulse">Girando la ruleta...</p>
+      )}
+
+      {fase === 'equipos' && numEquipos < 2 && (
+        <ActionButton onClick={() => sendAction("AV_GIRAR")} bg="bg-violet-600" border="border-violet-900" py="py-10" fontSize="text-2xl" icon={Users} iconSize={30}>
+          GIRAR RULETA · EQUIPO 2
+        </ActionButton>
+      )}
+
+      {fase === 'equipos' && numEquipos >= 2 && (
         <>
           <Panel>
-            <p className="text-blue-400 text-[10px] font-black uppercase tracking-widest mb-2">Equipo sorteado</p>
-            <h3 className="text-white text-lg font-black uppercase italic leading-snug">{appState.avEquipo}</h3>
+            <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">Juegos jugados</p>
+            <h3 className="text-white text-3xl font-mono font-black">{appState.avJugadas}</h3>
           </Panel>
-          <ActionButton onClick={() => sendAction("AV_COMENZAR")} bg="bg-blue-600" border="border-blue-900" py="py-8" icon={Rocket} iconSize={26}>COMENZAR AVENTURA</ActionButton>
-          <ActionButton onClick={() => sendAction("AV_GIRAR")} bg="bg-slate-700" border="border-slate-900" py="py-5" fontSize="text-sm" icon={RefreshCw} iconSize={18}>SORTEAR OTRO EQUIPO</ActionButton>
+          <ActionButton onClick={() => sendAction("AV_GIRAR_JUEGO")} bg="bg-slate-100" border="border-slate-300" textColor="text-slate-900" py="py-10" fontSize="text-2xl" icon={Dices} iconSize={30}>
+            GIRAR RULETA DE JUEGOS
+          </ActionButton>
         </>
       )}
 
       {fase === 'etapa_intro' && (
         <>
           <Panel>
-            <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">Etapa {appState.avEtapaNum} / {appState.avEtapaTotal}</p>
             <h3 className="text-white text-2xl font-black uppercase italic mb-1">{appState.avEtapaNombre}</h3>
-            <p className="text-blue-300 text-xs font-black uppercase italic mb-4">{appState.avEtapaSub}</p>
+            <p className="text-blue-300 text-xs font-black uppercase italic mb-3">{appState.avEtapaSub}</p>
+            {ui && <p className={`inline-block ${ui.bg} text-white text-xs font-black uppercase italic px-4 py-2 rounded-full mb-3`}>{etapaId === 'memoria' ? 'Comienza' : 'Turno del'} {ui.nombre}</p>}
             <p className="text-slate-300 text-sm font-bold leading-relaxed">{appState.avInfo}</p>
           </Panel>
-          <ActionButton onClick={() => sendAction("AV_EMPEZAR")} bg="bg-emerald-600" border="border-emerald-900" py="py-8" icon={Rocket} iconSize={26}>EMPEZAR ETAPA</ActionButton>
+          <ActionButton onClick={() => sendAction("AV_EMPEZAR")} bg="bg-emerald-600" border="border-emerald-900" py="py-8" icon={Rocket} iconSize={26}>EMPEZAR</ActionButton>
         </>
       )}
 
@@ -1256,7 +1501,7 @@ export const AventuraRemote = ({ appState, sendAction }) => {
         <>
           <Panel>
             <div className="flex items-center justify-between mb-4">
-              <p className="text-blue-400 text-[10px] font-black uppercase tracking-widest">Etapa {appState.avEtapaNum}: {appState.avEtapaNombre}</p>
+              <p className="text-blue-400 text-[10px] font-black uppercase tracking-widest">{appState.avEtapaNombre}</p>
               <span className="text-white/50 text-[10px] font-mono font-black">{appState.avProgreso}</span>
             </div>
             {appState.avInfo && <h3 className="text-white text-lg font-bold mb-4 leading-snug">{appState.avInfo}</h3>}
@@ -1276,36 +1521,35 @@ export const AventuraRemote = ({ appState, sendAction }) => {
           )}
           {etapaId === 'memoria' && <TableroMemorice cartas={appState.avCartas} sendAction={sendAction} />}
 
-          <ActionButton onClick={() => sendAction("AV_TERMINAR_ETAPA")} bg="bg-slate-700" border="border-slate-900" py="py-5" fontSize="text-sm" icon={SkipForward} iconSize={18}>TERMINAR ETAPA AHORA</ActionButton>
+          <ActionButton onClick={() => sendAction("AV_TERMINAR_ETAPA")} bg="bg-slate-700" border="border-slate-900" py="py-5" fontSize="text-sm" icon={SkipForward} iconSize={18}>TERMINAR TURNO AHORA</ActionButton>
         </>
       )}
 
-      {fase === 'etapa_resultado' && (
+      {fase === 'turno_fin' && (
         <>
           <Panel>
             <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">{appState.avEtapaNombre}</p>
-            <h3 className="text-white text-5xl font-mono font-black">{appState.avPuntaje}</h3>
+            <h3 className="text-white text-xl font-black uppercase italic">Turno terminado</h3>
+            <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest mt-2">Puntajes ocultos hasta el final</p>
           </Panel>
           <ActionButton onClick={() => sendAction("AV_SIGUIENTE")} bg="bg-blue-600" border="border-blue-900" py="py-8" icon={SkipForward} iconSize={26}>
-            {Number(appState.avEtapaNum) >= Number(appState.avEtapaTotal) ? 'VER RESULTADO FINAL' : 'SIGUIENTE ETAPA'}
+            {appState.avSiguiente || 'SIGUIENTE'}
           </ActionButton>
-          <ActionButton onClick={() => sendAction("AV_REINTENTAR")} bg="bg-slate-700" border="border-slate-900" py="py-5" fontSize="text-sm" icon={RefreshCw} iconSize={18}>REINTENTAR ETAPA</ActionButton>
         </>
       )}
 
       {fase === 'final' && (
         <>
-          <Panel>
-            <p className="text-yellow-400 text-[10px] font-black uppercase tracking-widest mb-1">Aventura completa</p>
-            <h3 className="text-white text-5xl font-mono font-black mb-3">{appState.avPuntaje}</h3>
-            <p className="text-slate-400 text-xs font-bold uppercase italic">{appState.avEquipo}</p>
-          </Panel>
-          <ActionButton onClick={() => sendAction("AV_NUEVO_EQUIPO")} bg="bg-blue-600" border="border-blue-900" py="py-8" icon={Users} iconSize={26}>NUEVO EQUIPO</ActionButton>
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1].map(t => (
+              <div key={t} className={`${EQUIPO_UI[t].bg} rounded-3xl p-5 text-center`}>
+                <p className="text-white/80 text-[10px] font-black uppercase tracking-widest">{EQUIPO_UI[t].nombre}</p>
+                <p className="text-white text-5xl font-mono font-black">{totales[t] ?? 0}</p>
+              </div>
+            ))}
+          </div>
+          <ActionButton onClick={() => sendAction("AV_NUEVA_PARTIDA")} bg="bg-blue-600" border="border-blue-900" py="py-8" icon={Swords} iconSize={26}>NUEVA PARTIDA</ActionButton>
         </>
-      )}
-
-      {fase === 'spinning' && (
-        <p className="text-center text-slate-500 font-black uppercase text-[10px] tracking-widest italic py-10 animate-pulse">Sorteando equipo...</p>
       )}
     </div>
   );
