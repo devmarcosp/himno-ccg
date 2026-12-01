@@ -56,6 +56,31 @@ export const MUSICAL_FIGURES = [
 ];
 
 // ==========================================
+// NIVEL 6° BÁSICO
+// Contenidos del curso (ver README de la carpeta):
+// figuras de la redonda a la semifusa, silencios, notas en el
+// pentagrama (llave de Sol) y compases de 2/4, 4/4 y 6/4.
+// ==========================================
+export const CURSO_SEXTO = "6° Básico";
+export const esSexto = (curso) => curso === CURSO_SEXTO;
+
+// Figuras que el curso lee y toca en los desafíos rítmicos.
+export const MUSICAL_FIGURES_6BASICO = [
+  { type: 'Redonda', value: 4 },
+  { type: 'Blanca', value: 2 },
+  { type: 'Negra', value: 1 },
+  { type: 'Negra', value: 1 },
+  { type: 'Corcheas', value: 1 },
+  { type: 'Corcheas', value: 1 },
+  { type: 'Semicorcheas', value: 1 },
+  { type: 'CorcheaSemis', value: 1 },
+  { type: 'SilencioNegra', value: 1 }
+];
+
+// Compases trabajados en «La caja del tiempo»
+export const COMPASES_6BASICO = [2, 4, 6];
+
+// ==========================================
 // UTILIDADES
 // ==========================================
 export const shuffleArray = (array) => {
@@ -70,11 +95,11 @@ export const shuffleArray = (array) => {
 export const normalize = (str) => (!str ? "" : str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[¡!¿?.,;:"']/g, "").trim().toUpperCase());
 
 // Arma una secuencia de figuras que suma exactamente `beats` tiempos (un compás).
-export const generateBeatSequence = (beats = 4) => {
+export const generateBeatSequence = (beats = 4, figures = MUSICAL_FIGURES) => {
   const sequence = [];
   let remaining = beats;
   while (remaining > 0) {
-    const options = MUSICAL_FIGURES.filter(f => f.value <= remaining);
+    const options = figures.filter(f => f.value <= remaining);
     const figure = options[Math.floor(Math.random() * options.length)];
     sequence.push(figure);
     remaining -= figure.value;

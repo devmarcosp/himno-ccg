@@ -8,9 +8,10 @@ import { ref, onValue, set, update, remove } from "firebase/database";
 import {
   db, CURSO_CON_POLIRRITMIA, NOMBRES_ESTUDIANTES, CURSOS,
   HIMNO_ESTRUCTURA, KARAOKE_ESTRUCTURA,
+  MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto,
   shuffleArray, generateBeatSequence, suscribirEstudiantes
 } from './shared.js';
-import { MusicNote, ActionButton } from './components.jsx';
+import { MusicNote, ActionButton, CifraCompas } from './components.jsx';
 import { AventuraDisplay, AventuraRemote } from './Aventura.jsx';
 
 // ==========================================
@@ -52,6 +53,33 @@ const MUNDIAL_QUESTIONS_1BASICO = [
   { flag: '🇺🇸', country: 'EE.UU.', question: 'Dibuja un patrón de figuras: estrella, luna, estrella, luna... ¿qué sigue?', answer: 'Estrella (el patrón se repite).' },
   { flag: '🇬🇧', country: 'Inglaterra', question: 'Si la música da miedo, ¿qué dibujarías?', answer: 'Algo oscuro, una tormenta, un monstruo (dibujo libre).' },
   { flag: '🇵🇹', country: 'Portugal', question: 'Dibuja algo que represente el silencio.', answer: 'Un dedo en la boca (shh), la noche, algo quieto (dibujo libre).' }
+];
+
+// 6° Básico: figuras, pentagrama, compases (La caja del tiempo / Organización de
+// secuencias), elementos de la música y emociones, Festival rítmico e improvisación.
+const MUNDIAL_QUESTIONS_6BASICO = [
+  { flag: '🇨🇱', country: 'Chile', question: 'Ordena de MAYOR a MENOR duración: negra, redonda, corchea, blanca.', answer: 'Redonda (4) → Blanca (2) → Negra (1) → Corchea (½)' },
+  { flag: '🇦🇷', country: 'Argentina', question: '¿Cuántas semicorcheas caben en el tiempo de una NEGRA?', answer: '4 semicorcheas' },
+  { flag: '🇧🇷', country: 'Brasil', question: '¿Qué valor tiene una SEMIFUSA si la redonda vale 4?', answer: '1/16 de tiempo (la figura más corta que vimos)' },
+  { flag: '🇩🇪', country: 'Alemania', question: '¿Cuántas corcheas necesito para llenar un compás de 2/4?', answer: '4 corcheas (2 tiempos × 2 corcheas)' },
+  { flag: '🇫🇷', country: 'Francia', question: 'En un compás de 6/4, ya escribí una redonda. ¿Qué UNA figura me falta para completarlo?', answer: 'Una blanca (4 + 2 = 6 tiempos)' },
+  { flag: '🇮🇹', country: 'Italia', question: 'Escribe en tu cuaderno un compás de 4/4 usando una blanca, una negra y dos corcheas. ¿Suma 4?', answer: 'Sí: 2 + 1 + ½ + ½ = 4 tiempos' },
+  { flag: '🇪🇸', country: 'España', question: '¿Qué nos dice el número de ARRIBA en la cifra 6/4?', answer: 'Que en cada compás caben 6 tiempos (pulsos)' },
+  { flag: '🇺🇾', country: 'Uruguay', question: '¿Para qué sirve el METRÓNOMO?', answer: 'Para marcar el pulso de forma constante y medir el tempo' },
+  { flag: '🇨🇴', country: 'Colombia', question: 'Con llave de Sol, ¿qué nota está en la SEGUNDA línea del pentagrama?', answer: 'Sol' },
+  { flag: '🇲🇽', country: 'México', question: 'Con llave de Sol, ¿qué notas están en los 4 ESPACIOS (de abajo hacia arriba)?', answer: 'Fa – La – Do – Mi' },
+  { flag: '🇯🇵', country: 'Japón', question: 'Con llave de Sol, ¿qué nota se escribe en la línea adicional de ABAJO del pentagrama?', answer: 'Do (Do central)' },
+  { flag: '🇰🇷', country: 'Corea del Sur', question: 'Escribe la escala de Do en tu cuaderno. ¿Cuál es la nota que viene después de SI?', answer: 'Do (la escala vuelve a empezar una octava más arriba)' },
+  { flag: '🇺🇸', country: 'EE.UU.', question: 'Nombra los 5 elementos de la música que trabajamos en «Explorando la música y las emociones».', answer: 'Altura, intensidad, duración, pulso y compás' },
+  { flag: '🇬🇧', country: 'Inglaterra', question: '¿Qué elemento de la música cambia si una canción pasa de FORTE a PIANO?', answer: 'La intensidad (de fuerte a suave)' },
+  { flag: '🇵🇹', country: 'Portugal', question: 'Una canción tiene tempo LENTO, notas GRAVES e intensidad SUAVE. ¿Qué emoción podría transmitir? Justifica.', answer: 'Tristeza, calma o nostalgia (respuesta justificada con los elementos)' },
+  { flag: '🇳🇱', country: 'Países Bajos', question: 'Una música tiene tempo RÁPIDO, notas AGUDAS y suena FORTE. ¿Qué emoción podría transmitir? Justifica.', answer: 'Alegría, euforia o energía (respuesta justificada con los elementos)' },
+  { flag: '🇧🇪', country: 'Bélgica', question: '¿Qué es un OSTINATO y qué rol cumple en el Festival rítmico?', answer: 'Un patrón que se repite una y otra vez; acompaña la secuencia del equipo' },
+  { flag: '🇭🇷', country: 'Croacia', question: 'En el Festival rítmico, ¿cuáles son los 4 pasos para preparar la presentación?', answer: 'Elegir → Ordenar → Ensayar → Presentar' },
+  { flag: '🇸🇳', country: 'Senegal', question: '¿Cuáles son las 3 partes que debe tener una improvisación en ensamble?', answer: 'Inicio, desarrollo y cierre' },
+  { flag: '🇲🇦', country: 'Marruecos', question: '¿Qué diferencia hay entre PULSO y RITMO?', answer: 'El pulso es el latido constante; el ritmo es la combinación de duraciones largas y cortas sobre ese pulso' },
+  { flag: '🇨🇦', country: 'Canadá', question: '¿Cuánto dura un SILENCIO de negra y qué hacemos en ese tiempo?', answer: '1 tiempo; no tocamos, pero seguimos contando el pulso' },
+  { flag: '🇦🇺', country: 'Australia', question: 'Describe la canción que más te gusta usando 3 elementos de la música (altura, intensidad, duración, pulso o compás).', answer: 'Respuesta libre: debe nombrar y describir 3 elementos (OA 1)' }
 ];
 
 const MUNDIAL_SLIDES = [
@@ -453,6 +481,7 @@ const MainDisplay = ({ curso, modo = 'himno', singingMode = 'seccion', onBack, o
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const [polyrhythmRows, setPolyrhythmRows] = useState([]);
+  const [polyCompas, setPolyCompas] = useState(4);
   const [evalPol, setEvalPol] = useState(Array(4).fill(null).map(() => ({ L: true, R: true })));
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
@@ -535,7 +564,9 @@ const MainDisplay = ({ curso, modo = 'himno', singingMode = 'seccion', onBack, o
     });
   }, [currentSectionData, gameState, activeLineIdx]);
 
-  const questionBank = curso === "1° Básico" ? MUNDIAL_QUESTIONS_1BASICO : MUNDIAL_QUESTIONS;
+  const questionBank = curso === "1° Básico" ? MUNDIAL_QUESTIONS_1BASICO
+    : esSexto(curso) ? MUNDIAL_QUESTIONS_6BASICO
+    : MUNDIAL_QUESTIONS;
 
   const startSpinFlag = () => {
     if (isSpinning) return;
@@ -610,7 +641,12 @@ const MainDisplay = ({ curso, modo = 'himno', singingMode = 'seccion', onBack, o
     setIsAudioPlaying(false);
 
     if (modo === 'polirritmia') {
-        setPolyrhythmRows(Array.from({ length: 4 }, () => ({ left: generateBeatSequence(), right: generateBeatSequence() })));
+        // 6° Básico: compás al azar (2/4, 4/4, 6/4) y figuras del curso (semicorcheas, silencios)
+        const sexto = esSexto(curso);
+        const beats = sexto ? COMPASES_6BASICO[Math.floor(Math.random() * COMPASES_6BASICO.length)] : 4;
+        const figuras = sexto ? MUSICAL_FIGURES_6BASICO : undefined;
+        setPolyCompas(beats);
+        setPolyrhythmRows(Array.from({ length: 4 }, () => ({ left: generateBeatSequence(beats, figuras), right: generateBeatSequence(beats, figuras) })));
         const reset = Array(4).fill(null).map(() => ({ L: true, R: true }));
         set(ref(db, 'remoto/evalPol'), reset);
     } else {
@@ -911,6 +947,13 @@ const MainDisplay = ({ curso, modo = 'himno', singingMode = 'seccion', onBack, o
 
               {modo === 'polirritmia' ? (
                 <div className="bg-white p-12 sm:p-20 rounded-4rem shadow-2xl border flex flex-col gap-8 text-slate-900">
+                    <div className="flex items-center justify-center gap-6 pb-6 border-b border-slate-100">
+                        <CifraCompas beats={polyCompas} className="bg-slate-100 rounded-2xl px-5 py-3" />
+                        <div className="text-left">
+                            <p className="font-black uppercase italic text-2xl">Compás de {polyCompas}/4</p>
+                            <p className="text-xs font-black uppercase tracking-widest text-slate-400">{polyCompas} tiempos por compás · cuenta el pulso en voz alta</p>
+                        </div>
+                    </div>
                     {polyrhythmRows.map((row, rIdx) => (
                         <div key={rIdx} className="flex gap-6 border-b border-slate-100 last:border-0 pb-8 last:pb-0 animate-in slide-in-from-bottom">
                             <div className="bg-slate-800 text-white w-12 h-12 flex items-center justify-center font-black rounded-2xl text-xl shadow-md">{rIdx + 1}</div>

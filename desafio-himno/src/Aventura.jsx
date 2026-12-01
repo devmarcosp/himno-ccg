@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { ref, onValue, update, remove } from "firebase/database";
 import {
   Rocket, Mic2, Brain, LayoutGrid, Drum, Ear, Trophy, Medal, Users,
-  Check, X, Lock, Eye, SkipForward, ThumbsUp, ThumbsDown, RefreshCw, Sparkles
+  Check, X, Lock, Eye, SkipForward, ThumbsUp, ThumbsDown, RefreshCw, Sparkles, Music
 } from 'lucide-react';
 import {
   db, NOMBRES_ESTUDIANTES, HIMNO_ESTRUCTURA,
+  MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto,
   shuffleArray, generateBeatSequence, suscribirEstudiantes
 } from './shared.js';
-import { MusicNote, ActionButton } from './components.jsx';
+import { MusicNote, ActionButton, CifraCompas, Pentagrama } from './components.jsx';
 
 // ==========================================
 // 1. CONFIGURACIÓN DEL JUEGO
@@ -49,6 +50,34 @@ const ETAPAS = [
   }
 ];
 
+// 6° Básico: mismas 5 etapas, nivel del curso.
+// · EL RITMO usa 4 compases (como el «Festival rítmico») en 2/4, 4/4 o 6/4.
+// · EL OÍDO pasa a ser EL PENTAGRAMA: leer notas en llave de Sol.
+const RITMO_COMPASES_6BASICO = 4;
+const PENTAGRAMA_RONDAS = 6;
+
+const ETAPAS_6BASICO = ETAPAS.map(e => {
+  if (e.id === 'saber') return {
+    ...e, subtitulo: 'Lenguaje musical',
+    instruccion: 'Cuatro preguntas de 6° básico: figuras y su valor, compases, pentagrama, elementos de la música y emociones. El equipo conversa y elige una de cuatro alternativas.'
+  };
+  if (e.id === 'memoria') return {
+    ...e,
+    instruccion: 'Encuentren los 6 pares: cada figura con su valor, cada compás con sus tiempos y cada concepto con su definición. Los intentos son limitados.'
+  };
+  if (e.id === 'ritmo') return {
+    ...e, subtitulo: 'Festival rítmico',
+    instruccion: 'Cuatro compases en pantalla, con su cifra (2/4, 4/4 o 6/4). Un integrante marca el pulso y el resto lee y toca cada compás con palmas. Atención a los silencios. El profe valida cada compás.'
+  };
+  if (e.id === 'oido') return {
+    ...e, nombre: 'EL PENTAGRAMA', subtitulo: 'Lectura de notas', icon: Music,
+    instruccion: 'Aparece una nota en el pentagrama con llave de Sol. El equipo la lee y elige su nombre entre cuatro alternativas. ¡Recuerden que el Sol va en la 2ª línea!'
+  };
+  return e;
+});
+
+const etapasDelCurso = (curso) => (esSexto(curso) ? ETAPAS_6BASICO : ETAPAS);
+
 // ==========================================
 // 2. BANCOS DE CONTENIDO
 //    (provisorios: después se amplían y se generan al azar)
@@ -82,6 +111,67 @@ const QUIZ_BANK_1BASICO = [
   { param: 'Timbre', question: '¿Cómo hacemos sonar un tambor?', options: ['🥁 Golpeándolo', '🎻 Frotándolo con un arco'], correct: 0 },
   { param: 'Timbre', question: 'Escuchamos un sonido y sabemos que es una guitarra. Eso es...', options: ['el timbre, el color del sonido', 'el volumen del sonido'], correct: 0 }
 ];
+
+const QUIZ_BANK_6BASICO = [
+  { param: 'Figuras', question: '¿Cuántas semicorcheas caben en el tiempo de una NEGRA?', options: ['2', '4', '8', '16'], correct: 1 },
+  { param: 'Figuras', question: 'Si la redonda vale 4 tiempos, ¿cuánto vale la FUSA?', options: ['½ tiempo', '¼ de tiempo', '⅛ de tiempo', '1/16 de tiempo'], correct: 2 },
+  { param: 'Figuras', question: '¿Cuál es la figura más CORTA que conocimos?', options: ['La corchea', 'La fusa', 'La semicorchea', 'La semifusa'], correct: 3 },
+  { param: 'Figuras', question: '¿Cuántas corcheas equivalen a una BLANCA?', options: ['2', '3', '4', '8'], correct: 2 },
+  { param: 'Figuras', question: '¿Cuánto dura un SILENCIO de negra?', options: ['Nada, se salta', '1 tiempo', '2 tiempos', '½ tiempo'], correct: 1 },
+  { param: 'Compás', question: '¿Cuántos tiempos caben en un compás de 6/4?', options: ['4 tiempos', '6 tiempos', '3 tiempos', '2 tiempos'], correct: 1 },
+  { param: 'Compás', question: '¿Qué combinación completa un compás de 2/4?', options: ['Una redonda', 'Una blanca y una negra', 'Dos negras', 'Tres negras'], correct: 2 },
+  { param: 'Compás', question: 'En un compás de 4/4 hay una blanca y una negra. ¿Qué falta para completarlo?', options: ['Una negra', 'Una blanca', 'Una corchea', 'Nada, está completo'], correct: 0 },
+  { param: 'Compás', question: 'Una redonda + una blanca suman 6 tiempos. ¿En qué compás caben exactas?', options: ['2/4', '4/4', '6/4', '3/4'], correct: 2 },
+  { param: 'Compás', question: '¿Qué indica el número de ARRIBA en la cifra de compás?', options: ['La velocidad', 'Cuántos tiempos hay en cada compás', 'Qué tan fuerte se toca', 'Cuántas notas hay en la canción'], correct: 1 },
+  { param: 'Pentagrama', question: 'Con llave de Sol, ¿qué nota va en la 2ª línea?', options: ['Mi', 'Sol', 'La', 'Si'], correct: 1 },
+  { param: 'Pentagrama', question: 'Con llave de Sol, ¿qué notas van en los espacios (de abajo hacia arriba)?', options: ['Mi – Sol – Si – Re', 'Do – Re – Mi – Fa', 'Fa – La – Do – Mi', 'Sol – La – Si – Do'], correct: 2 },
+  { param: 'Pentagrama', question: '¿Cuál es el orden correcto de la escala de Do?', options: ['Do Re Mi Fa Sol La Si', 'Do Mi Sol Si Re Fa La', 'Do Re Fa Mi Sol Si La', 'Do Si La Sol Fa Mi Re'], correct: 0 },
+  { param: 'Pentagrama', question: '¿Para qué se usa la llave de FA?', options: ['Para los sonidos agudos', 'Para los sonidos graves', 'Para escribir silencios', 'Para marcar el tempo'], correct: 1 },
+  { param: 'Pulso', question: '¿Para qué sirve un METRÓNOMO?', options: ['Para afinar la guitarra', 'Para marcar un pulso constante', 'Para subir el volumen', 'Para escribir notas'], correct: 1 },
+  { param: 'Pulso', question: '¿Cuál es la diferencia entre PULSO y RITMO?', options: ['Son lo mismo', 'El pulso es constante; el ritmo combina duraciones', 'El ritmo es constante; el pulso cambia', 'El pulso es la letra de la canción'], correct: 1 },
+  { param: 'Elementos', question: '¿Qué elemento de la música describe si un sonido es AGUDO o GRAVE?', options: ['La intensidad', 'La duración', 'La altura', 'El compás'], correct: 2 },
+  { param: 'Elementos', question: 'Si una canción pasa de PIANO a FORTE, ¿qué elemento cambió?', options: ['La altura', 'La intensidad', 'El compás', 'El timbre'], correct: 1 },
+  { param: 'Emociones', question: 'Tempo lento, notas graves y sonido suave. ¿Qué emoción transmite probablemente?', options: ['Euforia', 'Enojo', 'Calma o tristeza', 'Sorpresa'], correct: 2 },
+  { param: 'Emociones', question: 'Tempo rápido, notas agudas y sonido fuerte. ¿Qué emoción transmite probablemente?', options: ['Alegría o energía', 'Sueño', 'Tristeza', 'Miedo tranquilo'], correct: 0 },
+  { param: 'Ensamble', question: '¿Qué es un OSTINATO?', options: ['Un solo improvisado', 'Un patrón que se repite una y otra vez', 'Un silencio largo', 'El final de una canción'], correct: 1 },
+  { param: 'Ensamble', question: 'Una improvisación en ensamble debe tener...', options: ['Sólo un inicio', 'Inicio, desarrollo y cierre', 'Sólo instrumentos de cuerda', 'Letra en inglés'], correct: 1 },
+  { param: 'Ensamble', question: 'En el Festival rítmico, ¿cuál es el orden de trabajo del equipo?', options: ['Presentar → Elegir → Ensayar → Ordenar', 'Elegir → Ordenar → Ensayar → Presentar', 'Ensayar → Presentar → Elegir → Ordenar', 'Ordenar → Presentar → Elegir → Ensayar'], correct: 1 }
+];
+
+const MEMORICE_BANK_6BASICO = [
+  { id: 'redonda', a: { figure: 'Redonda' }, b: { emoji: '4️⃣', text: '4 tiempos' } },
+  { id: 'blanca', a: { figure: 'Blanca' }, b: { emoji: '2️⃣', text: '2 tiempos' } },
+  { id: 'negra', a: { figure: 'Negra' }, b: { emoji: '1️⃣', text: '1 tiempo' } },
+  { id: 'semis', a: { figure: 'Semicorcheas' }, b: { emoji: '🎶', text: '4 semicorcheas = 1 tiempo' } },
+  { id: 'silencio', a: { figure: 'SilencioNegra' }, b: { emoji: '🤫', text: 'Silencio de 1 tiempo' } },
+  { id: 'fusa', a: { text: 'FUSA' }, b: { emoji: '⚡', text: '⅛ de tiempo' } },
+  { id: 'semifusa', a: { text: 'SEMIFUSA' }, b: { emoji: '💨', text: '1/16 de tiempo' } },
+  { id: 'c24', a: { text: 'COMPÁS 2/4' }, b: { emoji: '✌️', text: '2 tiempos por compás' } },
+  { id: 'c64', a: { text: 'COMPÁS 6/4' }, b: { emoji: '6️⃣', text: '6 tiempos por compás' } },
+  { id: 'sol', a: { text: 'LLAVE DE SOL' }, b: { emoji: '🎼', text: 'Sol en la 2ª línea' } },
+  { id: 'penta', a: { text: 'PENTAGRAMA' }, b: { emoji: '〰️', text: '5 líneas y 4 espacios' } },
+  { id: 'ostinato', a: { text: 'OSTINATO' }, b: { emoji: '🔁', text: 'Patrón que se repite' } },
+  { id: 'metronomo', a: { text: 'METRÓNOMO' }, b: { emoji: '⏱️', text: 'Marca el pulso' } },
+  { id: 'intensidad', a: { text: 'INTENSIDAD' }, b: { emoji: '🔊', text: 'Fuerte o suave' } },
+  { id: 'altura', a: { text: 'ALTURA' }, b: { emoji: '↕️', text: 'Agudo o grave' } },
+  { id: 'impro', a: { text: 'IMPROVISACIÓN' }, b: { emoji: '🎬', text: 'Inicio · desarrollo · cierre' } }
+];
+
+// Notas para leer en llave de Sol. `pos` = posición desde la 1ª línea (Mi = 0).
+const NOTAS_PENTAGRAMA = [
+  { pos: -2, nombre: 'DO', lugar: 'línea adicional abajo' },
+  { pos: -1, nombre: 'RE', lugar: 'bajo la 1ª línea' },
+  { pos: 0, nombre: 'MI', lugar: '1ª línea' },
+  { pos: 1, nombre: 'FA', lugar: '1er espacio' },
+  { pos: 2, nombre: 'SOL', lugar: '2ª línea' },
+  { pos: 3, nombre: 'LA', lugar: '2º espacio' },
+  { pos: 4, nombre: 'SI', lugar: '3ª línea' },
+  { pos: 5, nombre: 'DO', lugar: '3er espacio' },
+  { pos: 6, nombre: 'RE', lugar: '4ª línea' },
+  { pos: 7, nombre: 'MI', lugar: '4º espacio' },
+  { pos: 8, nombre: 'FA', lugar: '5ª línea' }
+];
+const NOMBRES_NOTAS = ['DO', 'RE', 'MI', 'FA', 'SOL', 'LA', 'SI'];
 
 const MEMORICE_BANK = [
   { id: 'redonda', a: { figure: 'Redonda' }, b: { emoji: '4️⃣', text: '4 tiempos' } },
@@ -163,9 +253,9 @@ const contarOcultas = (lineas) => {
 // ==========================================
 // 4. PIEZAS DE UI
 // ==========================================
-const EtapaRuta = ({ etapaIdx, puntajes, fase }) => (
+const EtapaRuta = ({ etapas, etapaIdx, puntajes, fase }) => (
   <div className="bg-white rounded-3rem shadow-2xl border border-slate-100 p-6 flex flex-wrap items-center justify-center gap-3">
-    {ETAPAS.map((etapa, idx) => {
+    {etapas.map((etapa, idx) => {
       const I = etapa.icon;
       const puntaje = puntajes[idx];
       const lista = typeof puntaje === 'number';
@@ -250,10 +340,12 @@ export const AventuraDisplay = ({ curso }) => {
   const lastMsgId = useRef("");
   const yaSincronizo = useRef(false);
 
-  const etapa = ETAPAS[etapaIdx];
+  const etapas = etapasDelCurso(curso);
+  const etapa = etapas[etapaIdx];
   const esPrimero = curso === "1° Básico";
-  const bancoQuiz = esPrimero ? QUIZ_BANK_1BASICO : QUIZ_BANK;
-  const bancoMemorice = esPrimero ? MEMORICE_BANK_1BASICO : MEMORICE_BANK;
+  const sexto = esSexto(curso);
+  const bancoQuiz = esPrimero ? QUIZ_BANK_1BASICO : sexto ? QUIZ_BANK_6BASICO : QUIZ_BANK;
+  const bancoMemorice = esPrimero ? MEMORICE_BANK_1BASICO : sexto ? MEMORICE_BANK_6BASICO : MEMORICE_BANK;
   const intentosMax = MEMORICE_PARES + MEMORICE_INTENTOS_EXTRA;
   const paresEncontrados = cartas.filter(c => c.matched).length / 2;
   const equipoIds = new Set(equipo.map(s => s.id));
@@ -308,7 +400,7 @@ export const AventuraDisplay = ({ curso }) => {
   const empezarEtapa = useCallback(() => {
     clearTimeout(timerRef.current);
     remove(ref(db, 'remoto/mensaje'));
-    const actual = ETAPAS[etapaIdxRef.current];
+    const actual = etapas[etapaIdxRef.current];
 
     if (actual.id === 'voz') {
       const seccion = shuffleArray([...HIMNO_ESTRUCTURA])[0];
@@ -340,17 +432,33 @@ export const AventuraDisplay = ({ curso }) => {
     }
 
     if (actual.id === 'ritmo') {
-      setCompases(Array.from({ length: RITMO_COMPASES }, () => generateBeatSequence()));
-      setRitmoEval(Array(RITMO_COMPASES).fill(null));
+      // 6° básico: 4 compases con cifra al azar (2/4, 4/4, 6/4) y figuras del curso
+      const cantidad = sexto ? RITMO_COMPASES_6BASICO : RITMO_COMPASES;
+      setCompases(Array.from({ length: cantidad }, () => {
+        const beats = sexto ? COMPASES_6BASICO[Math.floor(Math.random() * COMPASES_6BASICO.length)] : 4;
+        return { beats, figuras: generateBeatSequence(beats, sexto ? MUSICAL_FIGURES_6BASICO : undefined) };
+      }));
+      setRitmoEval(Array(cantidad).fill(null));
     }
 
     if (actual.id === 'oido') {
-      setOido(shuffleArray([...OIDO_ITEMS]).slice(0, OIDO_RONDAS));
+      if (sexto) {
+        // EL PENTAGRAMA: nota en llave de Sol + 4 nombres posibles
+        const notas = shuffleArray([...NOTAS_PENTAGRAMA]).slice(0, PENTAGRAMA_RONDAS);
+        setOido(notas.map(n => ({
+          ...n,
+          respuesta: n.nombre,
+          opciones: shuffleArray([n.nombre, ...shuffleArray(NOMBRES_NOTAS.filter(x => x !== n.nombre)).slice(0, 3)])
+        })));
+      } else {
+        setOido(shuffleArray([...OIDO_ITEMS]).slice(0, OIDO_RONDAS)
+          .map(i => ({ ...i, respuesta: i.altura, opciones: ['agudo', 'grave'] })));
+      }
       setOidoIdx(0); setOidoPick(null); setOidoAciertos(0);
     }
 
     setFase('etapa_activa');
-  }, [bancoQuiz, bancoMemorice]);
+  }, [bancoQuiz, bancoMemorice, sexto, etapas]);
 
   // ── Cierre de etapa ─────────────────────────────────────────
   const cerrarEtapa = useCallback((score) => {
@@ -376,9 +484,9 @@ export const AventuraDisplay = ({ curso }) => {
 
   const siguienteEtapa = useCallback(() => {
     const idx = etapaIdxRef.current;
-    if (idx >= ETAPAS.length - 1) {
+    if (idx >= etapas.length - 1) {
       const logrados = puntajesRef.current;
-      const final = porcentaje(logrados.reduce((a, b) => a + (b || 0), 0), ETAPAS.length * 100);
+      const final = porcentaje(logrados.reduce((a, b) => a + (b || 0), 0), etapas.length * 100);
       setPuntajeFinal(final);
       guardarPuntajes(final);
       setFase('final');
@@ -386,7 +494,7 @@ export const AventuraDisplay = ({ curso }) => {
       setEtapaIdx(idx + 1);
       setFase('etapa_intro');
     }
-  }, [guardarPuntajes]);
+  }, [guardarPuntajes, etapas]);
 
   const reintentarEtapa = useCallback(() => {
     const acumulado = [...puntajesRef.current];
@@ -516,7 +624,7 @@ export const AventuraDisplay = ({ curso }) => {
     if (oidoPick !== null) return;
     const item = oido[oidoIdx];
     if (!item) return;
-    const acierto = respuesta === item.altura;
+    const acierto = respuesta === item.respuesta;
     const aciertos = oidoAciertos + (acierto ? 1 : 0);
     setOidoPick(respuesta);
     setOidoAciertos(aciertos);
@@ -529,7 +637,7 @@ export const AventuraDisplay = ({ curso }) => {
   const marcarOidoManual = useCallback((acierto) => {
     const item = oido[oidoIdx];
     if (!item) return;
-    responderOido(acierto ? item.altura : (item.altura === 'agudo' ? 'grave' : 'agudo'));
+    responderOido(acierto ? item.respuesta : (item.opciones.find(o => o !== item.respuesta) || ''));
   }, [oido, oidoIdx, responderOido]);
 
   const terminarOido = useCallback(() => cerrarEtapa(porcentaje(oidoAciertos, oido.length || 1)), [oidoAciertos, oido, cerrarEtapa]);
@@ -575,8 +683,8 @@ export const AventuraDisplay = ({ curso }) => {
       }
       if (etapa.id === 'oido') {
         const item = oido[oidoIdx];
-        info = item ? `${item.emoji} ${item.label}` : "";
-        ayuda = item ? item.altura.toUpperCase() : "";
+        info = item ? (item.pos !== undefined ? `Nota en ${item.lugar}` : `${item.emoji} ${item.label}`) : "";
+        ayuda = item ? item.respuesta.toUpperCase() : "";
         progreso = `${Math.min(oidoIdx + 1, oido.length)}/${oido.length}`;
       }
     }
@@ -591,7 +699,7 @@ export const AventuraDisplay = ({ curso }) => {
       gameState: fase,
       avEtapaId: etapa.id,
       avEtapaNum: etapaIdx + 1,
-      avEtapaTotal: ETAPAS.length,
+      avEtapaTotal: etapas.length,
       avEtapaNombre: etapa.nombre,
       avEtapaSub: etapa.subtitulo,
       avEquipo: equipo.map(s => s.name).join(' · ') || "",
@@ -601,7 +709,7 @@ export const AventuraDisplay = ({ curso }) => {
       avPuntaje: fase === 'final' ? puntajeFinal : ultimoPuntaje,
       avCartas: etapa.id === 'memoria' && fase === 'etapa_activa' ? tableroMemorice : []
     });
-  }, [fase, etapa, etapaIdx, equipo, curso, vozLineas, quiz, quizIdx, cartas, volteadas,
+  }, [fase, etapa, etapas.length, etapaIdx, equipo, curso, vozLineas, quiz, quizIdx, cartas, volteadas,
       intentos, intentosMax, paresEncontrados, tableroMemorice, ritmoEval, oido, oidoIdx,
       ultimoPuntaje, puntajeFinal]);
 
@@ -688,7 +796,7 @@ export const AventuraDisplay = ({ curso }) => {
         <div className="lg:col-span-8 order-1 space-y-8">
 
           {fase !== 'lobby' && fase !== 'spinning' && (
-            <EtapaRuta etapaIdx={etapaIdx} puntajes={puntajes} fase={fase} />
+            <EtapaRuta etapas={etapas} etapaIdx={etapaIdx} puntajes={puntajes} fase={fase} />
           )}
 
           {/* ── LOBBY ─────────────────────────────────────── */}
@@ -697,10 +805,10 @@ export const AventuraDisplay = ({ curso }) => {
               <div className="bg-blue-100 p-12 rounded-full mb-10 text-blue-600"><Rocket size={110} /></div>
               <h2 className="text-5xl font-black text-slate-900 mb-4 uppercase italic">Aventura Musical</h2>
               <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-10">
-                {ETAPAS.length} etapas · equipos de {TEAM_SIZE}
+                {etapas.length} etapas · equipos de {TEAM_SIZE}
               </p>
               <div className="flex flex-wrap justify-center gap-3 mb-14">
-                {ETAPAS.map(e => {
+                {etapas.map(e => {
                   const I = e.icon;
                   return (
                     <div key={e.id} className={`${e.soft} ${e.text} px-5 py-3 rounded-full flex items-center gap-2 font-black uppercase italic text-xs`}>
@@ -758,7 +866,7 @@ export const AventuraDisplay = ({ curso }) => {
           {/* ── PRESENTACIÓN DE LA ETAPA ──────────────────── */}
           {fase === 'etapa_intro' && (
             <div className={`${etapa.bg} ${etapa.border} rounded-4rem p-16 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
-              <p className="text-xl font-black opacity-70 uppercase tracking-[0.4em] mb-8 italic">Etapa {etapaIdx + 1} de {ETAPAS.length}</p>
+              <p className="text-xl font-black opacity-70 uppercase tracking-[0.4em] mb-8 italic">Etapa {etapaIdx + 1} de {etapas.length}</p>
               <div className="bg-white/15 p-10 rounded-full mb-8"><EtapaIcon size={90} /></div>
               <h2 className="text-6xl font-black uppercase italic mb-3 drop-shadow-xl">{etapa.nombre}</h2>
               <p className="text-2xl font-black uppercase italic opacity-80 mb-10">{etapa.subtitulo}</p>
@@ -777,7 +885,7 @@ export const AventuraDisplay = ({ curso }) => {
                   <div className={`${etapa.bg} w-16 h-16 shrink-0 rounded-3xl flex items-center justify-center shadow-2xl`}><EtapaIcon size={36} /></div>
                   <div className="min-w-0">
                     <h3 className="text-3xl sm:text-4xl font-black uppercase italic truncate">{etapa.nombre}</h3>
-                    <span className="text-[10px] font-black uppercase opacity-60 tracking-widest">Etapa {etapaIdx + 1} / {ETAPAS.length} · {etapa.subtitulo}</span>
+                    <span className="text-[10px] font-black uppercase opacity-60 tracking-widest">Etapa {etapaIdx + 1} / {etapas.length} · {etapa.subtitulo}</span>
                   </div>
                 </div>
                 <div className="text-white/40 font-black uppercase italic text-xs tracking-widest text-right shrink-0 hidden sm:block">
@@ -902,8 +1010,9 @@ export const AventuraDisplay = ({ curso }) => {
                           : 'bg-slate-50 border-slate-200 opacity-50'
                         }`}>
                           <div className="bg-slate-900 text-white w-14 h-14 shrink-0 flex items-center justify-center font-black rounded-2xl text-2xl shadow-md">{cIdx + 1}</div>
+                          {sexto && <CifraCompas beats={compas.beats} className="shrink-0 bg-white rounded-2xl px-4 py-2 border-2 border-slate-200" />}
                           <div className="flex-1 flex items-center justify-center gap-3 flex-wrap">
-                            {compas.map((fig, i) => <MusicNote key={i} type={fig.type} color="#0f172a" />)}
+                            {compas.figuras.map((fig, i) => <MusicNote key={i} type={fig.type} color="#0f172a" />)}
                           </div>
                           <div className="flex gap-3 shrink-0">
                             <button onClick={() => validarCompas(true, cIdx)} className={`w-16 h-16 rounded-2xl flex items-center justify-center border-b-4 transition-all active:scale-95 ${nota === true ? 'bg-green-600 border-green-800 text-white' : 'bg-white border-slate-200 text-green-600 hover:bg-green-600 hover:text-white'}`}><Check size={32} /></button>
@@ -914,7 +1023,9 @@ export const AventuraDisplay = ({ curso }) => {
                     })}
                   </div>
                   <p className="text-center text-slate-400 font-black uppercase tracking-widest text-xs italic">
-                    El equipo toca cada compás con palmas · el profe valida con ✓ o ✗
+                    {sexto
+                      ? 'Uno marca el pulso · el resto toca con palmas · en los silencios no se toca, pero se cuenta'
+                      : 'El equipo toca cada compás con palmas · el profe valida con ✓ o ✗'}
                   </p>
                 </>
               )}
@@ -923,18 +1034,38 @@ export const AventuraDisplay = ({ curso }) => {
               {etapa.id === 'oido' && itemOido && (
                 <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[520px] flex flex-col items-center justify-center">
                   <span className="font-mono font-black text-slate-300 text-2xl mb-6">{oidoIdx + 1}/{oido.length}</span>
-                  <div className="text-[9rem] leading-none mb-4 animate-bounce">{itemOido.emoji}</div>
-                  <h3 className="text-4xl sm:text-6xl font-black uppercase italic mb-12">{itemOido.label}</h3>
+                  {itemOido.pos !== undefined ? (
+                    <>
+                      <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-4">¿Qué nota es? · Llave de Sol</p>
+                      <div key={oidoIdx} className="w-full flex justify-center mb-10 animate-in zoom-in">
+                        <Pentagrama pos={itemOido.pos} color={oidoPick === null ? '#0f172a' : oidoPick === itemOido.respuesta ? '#16a34a' : '#dc2626'} />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-[9rem] leading-none mb-4 animate-bounce">{itemOido.emoji}</div>
+                      <h3 className="text-4xl sm:text-6xl font-black uppercase italic mb-12">{itemOido.label}</h3>
+                    </>
+                  )}
 
                   {oidoPick === null ? (
-                    <div className="grid grid-cols-2 gap-6 w-full">
-                      <button onClick={() => responderOido('agudo')} className="bg-sky-500 border-sky-800 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">AGUDO ⬆️</button>
-                      <button onClick={() => responderOido('grave')} className="bg-indigo-700 border-indigo-950 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">GRAVE ⬇️</button>
-                    </div>
+                    itemOido.pos !== undefined ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 w-full">
+                        {itemOido.opciones.map(op => (
+                          <button key={op} onClick={() => responderOido(op)} className="bg-sky-600 border-sky-900 text-white py-10 rounded-3rem font-black text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">{op}</button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-6 w-full">
+                        <button onClick={() => responderOido('agudo')} className="bg-sky-500 border-sky-800 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">AGUDO ⬆️</button>
+                        <button onClick={() => responderOido('grave')} className="bg-indigo-700 border-indigo-950 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">GRAVE ⬇️</button>
+                      </div>
+                    )
                   ) : (
-                    <div className={`w-full py-12 rounded-3rem text-center text-white font-black uppercase italic shadow-2xl animate-in zoom-in ${oidoPick === itemOido.altura ? 'bg-green-600' : 'bg-red-600'}`}>
-                      <div className="text-7xl mb-4">{oidoPick === itemOido.altura ? '✅' : '❌'}</div>
-                      <p className="text-3xl">Era {itemOido.altura.toUpperCase()}</p>
+                    <div className={`w-full py-12 rounded-3rem text-center text-white font-black uppercase italic shadow-2xl animate-in zoom-in ${oidoPick === itemOido.respuesta ? 'bg-green-600' : 'bg-red-600'}`}>
+                      <div className="text-7xl mb-4">{oidoPick === itemOido.respuesta ? '✅' : '❌'}</div>
+                      <p className="text-3xl">Era {itemOido.respuesta.toUpperCase()}</p>
+                      {itemOido.lugar && <p className="text-lg opacity-80 mt-2 normal-case not-italic">({itemOido.lugar})</p>}
                     </div>
                   )}
                 </div>
@@ -958,7 +1089,7 @@ export const AventuraDisplay = ({ curso }) => {
                   <RefreshCw size={24} /> REINTENTAR
                 </button>
                 <button onClick={siguienteEtapa} className="flex-[2] bg-slate-900 text-white px-10 py-7 rounded-3xl font-black text-2xl sm:text-3xl italic uppercase border-b-8 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-3">
-                  {etapaIdx >= ETAPAS.length - 1 ? <><Trophy size={30} /> VER RESULTADO FINAL</> : <><SkipForward size={30} /> SIGUIENTE ETAPA</>}
+                  {etapaIdx >= etapas.length - 1 ? <><Trophy size={30} /> VER RESULTADO FINAL</> : <><SkipForward size={30} /> SIGUIENTE ETAPA</>}
                 </button>
               </div>
             </div>
@@ -977,7 +1108,7 @@ export const AventuraDisplay = ({ curso }) => {
               <div className="bg-slate-900 text-white px-16 py-10 rounded-4rem text-[8rem] font-mono font-black mb-10 shadow-2xl leading-none">{puntajeFinal}</div>
 
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 mb-10">
-                {ETAPAS.map((e, idx) => {
+                {etapas.map((e, idx) => {
                   const I = e.icon;
                   const p = puntajes[idx] ?? 0;
                   return (
