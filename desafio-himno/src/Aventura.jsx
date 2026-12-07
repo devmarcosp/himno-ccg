@@ -328,58 +328,6 @@ const contarOcultas = (lineas) => {
 // ==========================================
 // 4. PIEZAS DE UI
 // ==========================================
-// Recorrido de juegos: sólo muestra cuáles ya se jugaron (sin puntajes)
-const EtapaRuta = ({ etapas, etapaIdx, puntajes, fase }) => (
-  <div className="bg-white rounded-3rem shadow-2xl border border-slate-100 p-6 flex flex-wrap items-center justify-center gap-3">
-    {etapas.map((etapa, idx) => {
-      const I = etapa.icon;
-      const lista = etapaCompleta(puntajes, etapa.id);
-      const activa = idx === etapaIdx && ['etapa_intro', 'etapa_activa', 'turno_fin'].includes(fase);
-      return (
-        <div
-          key={etapa.id}
-          className={`flex items-center gap-3 px-5 py-3 rounded-full border-b-4 transition-all ${
-            activa ? `${etapa.bg} ${etapa.border} text-white scale-110 shadow-xl`
-            : lista ? 'bg-slate-900 border-slate-950 text-white'
-            : 'bg-slate-100 border-slate-200 text-slate-400'
-          }`}
-        >
-          {lista ? <Check size={20} /> : activa ? <I size={20} /> : <Lock size={16} />}
-          <span className="font-black uppercase italic text-xs tracking-tight hidden sm:inline">{etapa.nombre}</span>
-        </div>
-      );
-    })}
-  </div>
-);
-
-// Marcador de equipos (nombres y turno; nunca puntajes durante la partida)
-const MarcadorVS = ({ equipos, activo }) => (
-  <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-4">
-    {[0, 1].map(t => {
-      const ui = EQUIPO_UI[t];
-      const enTurno = activo === t;
-      const miembros = equipos[t] || [];
-      const card = (
-        <div key={t} className={`rounded-3xl p-5 border-b-8 transition-all ${
-          enTurno ? `${ui.bg} ${ui.border} text-white scale-[1.03] shadow-2xl` : miembros.length ? `bg-white border-slate-200 ${ui.text} shadow-lg` : 'bg-slate-100 border-slate-200 text-slate-300'
-        }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-black uppercase italic text-lg">{ui.nombre}</span>
-            {enTurno && <span className="bg-white/25 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse">Su turno</span>}
-          </div>
-          <p className={`text-xs font-black uppercase leading-snug ${enTurno ? 'text-white/90' : 'text-slate-500'}`}>
-            {miembros.length ? miembros.map(s => s.name).join(' · ') : 'Por sortear'}
-          </p>
-        </div>
-      );
-      return t === 0 ? card : [
-        <div key="vs" className="flex items-center justify-center font-black italic text-3xl text-slate-300">VS</div>,
-        card
-      ];
-    })}
-  </div>
-);
-
 // Le muestra al profe si el banco alcanza para todas las partidas del curso
 const BancoAlcance = ({ partidas, items }) => (
   <div className="flex flex-wrap justify-center gap-3 mb-10">
@@ -976,10 +924,6 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
       <div className={`mx-auto grid grid-cols-1 gap-10 w-full ${juegoActivo ? 'max-w-[1600px]' : 'max-w-7xl lg:grid-cols-12 px-2'}`}>
         <div className={`order-1 space-y-8 ${juegoActivo ? '' : 'lg:col-span-8'}`}>
 
-          {fase !== 'lobby' && fase !== 'final' && <MarcadorVS equipos={equipos} activo={enJuego} />}
-          {equipos.length === 2 && fase !== 'final' && (
-            <EtapaRuta etapas={etapas} etapaIdx={etapaIdx} puntajes={puntajes} fase={fase} />
-          )}
 
           {/* ── LOBBY ─────────────────────────────────────── */}
           {fase === 'lobby' && (
