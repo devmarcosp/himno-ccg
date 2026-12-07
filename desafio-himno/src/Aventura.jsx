@@ -414,7 +414,7 @@ const CaraCarta = ({ cara }) => {
 // ==========================================
 // 5. VISTA PROYECTOR: AVENTURA MUSICAL · VS
 // ==========================================
-export const AventuraDisplay = ({ curso }) => {
+export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
   const [students, setStudents] = useState([]);
   const [fase, setFase] = useState('lobby');
   // lobby → spin_equipo → equipos (1 equipo) → spin_equipo → equipos (2 equipos)
@@ -482,6 +482,14 @@ export const AventuraDisplay = ({ curso }) => {
     : null;
 
   useEffect(() => { equiposRef.current = equipos; }, [equipos]);
+
+  // Con la partida en marcha, la pantalla muestra sólo el juego:
+  // sin barra de menú ni ranking (vuelven al regresar al lobby).
+  const juegoActivo = fase !== 'lobby';
+  useEffect(() => {
+    onJuegoActivo?.(juegoActivo);
+  }, [juegoActivo, onJuegoActivo]);
+  useEffect(() => () => onJuegoActivo?.(false), [onJuegoActivo]);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const programar = (fn, ms) => {
@@ -964,9 +972,9 @@ export const AventuraDisplay = ({ curso }) => {
   const ganador = totales[0] === totales[1] ? null : totales[0] > totales[1] ? 0 : 1;
 
   return (
-    <div className="flex flex-col h-full text-slate-900">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 w-full px-2">
-        <div className="lg:col-span-8 order-1 space-y-8">
+    <div className={`flex flex-col h-full text-slate-900 ${juegoActivo ? 'min-h-screen p-6 sm:p-8' : ''}`}>
+      <div className={`mx-auto grid grid-cols-1 gap-10 w-full ${juegoActivo ? 'max-w-[1600px]' : 'max-w-7xl lg:grid-cols-12 px-2'}`}>
+        <div className={`order-1 space-y-8 ${juegoActivo ? '' : 'lg:col-span-8'}`}>
 
           {fase !== 'lobby' && fase !== 'final' && <MarcadorVS equipos={equipos} activo={enJuego} />}
           {equipos.length === 2 && fase !== 'final' && (
@@ -1038,7 +1046,7 @@ export const AventuraDisplay = ({ curso }) => {
                   </div>
                 ))}
               </div>
-              <button onClick={girarEquipo} className={`${EQUIPO_UI[1].bg} ${EQUIPO_UI[1].border} border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase`}>
+              <button onClick={() => { pantallaCompleta(); girarEquipo(); }} className={`${EQUIPO_UI[1].bg} ${EQUIPO_UI[1].border} border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase`}>
                 GIRAR RULETA · EQUIPO 2
               </button>
             </div>
@@ -1070,7 +1078,7 @@ export const AventuraDisplay = ({ curso }) => {
                   ];
                 })}
               </div>
-              <button onClick={girarJuego} className="bg-white border-slate-300 border-b-12 text-slate-900 px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-white border-slate-300 border-b-12 text-slate-900 px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
                 GIRAR RULETA DE JUEGOS
               </button>
             </div>
@@ -1085,7 +1093,7 @@ export const AventuraDisplay = ({ curso }) => {
               <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-12">
                 Quedan {etapas.length - jugadas} juegos · los puntajes se revelan al final
               </p>
-              <button onClick={girarJuego} className="bg-slate-900 border-slate-950 border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-slate-900 border-slate-950 border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
                 GIRAR RULETA DE JUEGOS
               </button>
             </div>
@@ -1113,7 +1121,7 @@ export const AventuraDisplay = ({ curso }) => {
                 </span>
               </div>
               <p className="text-xl sm:text-2xl font-bold max-w-3xl leading-relaxed opacity-90 mb-10">{etapa.instruccion}</p>
-              <button onClick={empezarEtapa} className="bg-white text-slate-900 px-16 py-8 rounded-3xl font-black text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <button onClick={() => { pantallaCompleta(); empezarEtapa(); }} className="bg-white text-slate-900 px-16 py-8 rounded-3xl font-black text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
                 EMPEZAR
               </button>
             </div>
@@ -1392,8 +1400,8 @@ export const AventuraDisplay = ({ curso }) => {
           )}
         </div>
 
-        {/* ── RANKING ─────────────────────────────────────── */}
-        <div className="lg:col-span-4 order-2 text-slate-900">
+        {/* ── RANKING (sólo en el lobby) ───────────────────── */}
+        {!juegoActivo && <div className="lg:col-span-4 order-2 text-slate-900">
           <div className="bg-white rounded-3rem shadow-2xl border border-slate-100 overflow-hidden lg:sticky lg:top-32">
             <div className="p-8 bg-slate-900 text-white flex justify-between items-center border-b-8 border-blue-600">
               <h3 className="font-black uppercase text-xl italic flex items-center gap-4"><Trophy className="text-yellow-400" size={32} /> RANKING</h3>
@@ -1418,7 +1426,7 @@ export const AventuraDisplay = ({ curso }) => {
               })}
             </div>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

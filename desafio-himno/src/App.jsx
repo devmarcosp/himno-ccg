@@ -9,7 +9,7 @@ import {
   db, CURSO_CON_POLIRRITMIA, NOMBRES_ESTUDIANTES, CURSOS,
   HIMNO_ESTRUCTURA, KARAOKE_ESTRUCTURA,
   MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto, sacarDelMazo,
-  shuffleArray, generateBeatSequence, suscribirEstudiantes, pantallaCompleta
+  shuffleArray, generateBeatSequence, suscribirEstudiantes
 } from './shared.js';
 import { MusicNote, ActionButton, CifraCompas } from './components.jsx';
 import { AventuraDisplay, AventuraRemote } from './Aventura.jsx';
@@ -1056,6 +1056,7 @@ const App = () => {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedMode, setSelectedMode] = useState(null);
   const [role, setRole] = useState("display");
+  const [juegoActivo, setJuegoActivo] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1067,7 +1068,7 @@ const App = () => {
   
   return (
     <div className="min-h-screen bg-[#f1f5f9] flex flex-col">
-      <GlobalNavbar 
+      {!(juegoActivo && selectedCategory === 'aventura') && <GlobalNavbar 
         curso={selectedCourse} 
         actividad={selectedCategory} 
         onBack={() => {
@@ -1080,15 +1081,15 @@ const App = () => {
             setSelectedCategory(null);
             setSelectedMode(null);
         }} 
-      />
+      />}
       
       <main className="flex-1 overflow-y-auto">
         {!selectedCategory ? (
-          <CategorySelector curso={selectedCourse} onSelectCategory={(c) => { pantallaCompleta(); setSelectedCategory(c); }} />
+          <CategorySelector curso={selectedCourse} onSelectCategory={setSelectedCategory} />
         ) : selectedCategory === 'clases' ? (
           <ClasesDisplay />
         ) : selectedCategory === 'aventura' ? (
-          <AventuraDisplay curso={selectedCourse} />
+          <AventuraDisplay curso={selectedCourse} onJuegoActivo={setJuegoActivo} />
         ) : selectedCategory === 'notas' ? (
           <NotasDisplay curso={selectedCourse} />
         ) : (selectedCategory === 'himno' || selectedCategory === 'karaoke') && !selectedMode ? (
