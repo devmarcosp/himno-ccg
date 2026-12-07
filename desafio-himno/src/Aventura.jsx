@@ -349,12 +349,12 @@ const COLORES_PAR = [
 ];
 
 const CaraCarta = ({ cara }) => {
-  if (cara.staff !== undefined) return <Pentagrama pos={cara.staff} figura="redonda" className="w-full" />;
+  if (cara.staff !== undefined) return <Pentagrama pos={cara.staff} figura="redonda" className="w-full h-full min-h-0" />;
   if (cara.figure) return <MusicNote type={cara.figure} color="#0f172a" />;
   return (
     <div className="text-center leading-tight">
-      {cara.emoji && <div className="text-3xl sm:text-4xl mb-1">{cara.emoji}</div>}
-      <div className="font-black uppercase italic text-slate-900 text-[11px] sm:text-sm">{cara.text}</div>
+      {cara.emoji && <div className="text-[3.6vh] leading-none mb-[0.5vh]">{cara.emoji}</div>}
+      <div className="font-black uppercase italic text-slate-900 text-[1.7vh] leading-tight">{cara.text}</div>
     </div>
   );
 };
@@ -920,9 +920,9 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
   const ganador = totales[0] === totales[1] ? null : totales[0] > totales[1] ? 0 : 1;
 
   return (
-    <div className={`flex flex-col h-full text-slate-900 ${juegoActivo ? 'min-h-screen p-6 sm:p-8' : ''}`}>
-      <div className={`mx-auto grid grid-cols-1 gap-10 w-full ${juegoActivo ? 'max-w-[1600px]' : 'max-w-7xl lg:grid-cols-12 px-2'}`}>
-        <div className={`order-1 space-y-8 ${juegoActivo ? '' : 'lg:col-span-8'}`}>
+    <div className={`flex flex-col text-slate-900 ${juegoActivo ? 'h-dvh overflow-hidden p-[2vh]' : 'h-full'}`}>
+      <div className={`mx-auto w-full ${juegoActivo ? 'flex-1 min-h-0 flex flex-col max-w-[1700px]' : 'grid grid-cols-1 gap-10 max-w-7xl lg:grid-cols-12 px-2'}`}>
+        <div className={`order-1 ${juegoActivo ? 'flex-1 min-h-0 flex flex-col' : 'space-y-8 lg:col-span-8'}`}>
 
 
           {/* ── LOBBY ─────────────────────────────────────── */}
@@ -966,12 +966,12 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── RULETA DE EQUIPO ──────────────────────────── */}
           {fase === 'spin_equipo' && (
-            <div className="bg-slate-900 rounded-4rem p-16 text-center flex flex-col items-center justify-center min-h-[520px] border-15 border-slate-800 text-white">
-              <p className={`font-black uppercase italic text-3xl mb-10 ${EQUIPO_UI[equipos.length].text}`}>{EQUIPO_UI[equipos.length].nombre}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
+            <div className="flex-1 min-h-0 bg-slate-900 rounded-4rem p-[5vh] text-center flex flex-col items-center justify-center border-15 border-slate-800 text-white">
+              <p className={`font-black uppercase italic text-[5vh] mb-[5vh] ${EQUIPO_UI[equipos.length].text}`}>{EQUIPO_UI[equipos.length].nombre}</p>
+              <div className="grid grid-cols-2 gap-[3vh] w-full">
                 {ruletaEquipo.map((s, i) => (
-                  <div key={`${s.id}-${i}`} className="bg-slate-800 rounded-3xl py-8 px-6 animate-in fade-in zoom-in duration-75">
-                    <span className="text-2xl sm:text-3xl font-black italic uppercase truncate block">{s.name}</span>
+                  <div key={`${s.id}-${i}`} className="bg-slate-800 rounded-3xl py-[4vh] px-6 animate-in fade-in zoom-in duration-75">
+                    <span className="text-[5vh] font-black italic uppercase truncate block">{s.name}</span>
                   </div>
                 ))}
               </div>
@@ -980,17 +980,17 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── EQUIPOS SORTEADOS / ENTRE JUEGOS ──────────── */}
           {fase === 'equipos' && equipos.length === 1 && (
-            <div className={`${EQUIPO_UI[0].bg} ${EQUIPO_UI[0].border} rounded-4rem p-14 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
-              <p className="text-2xl font-bold opacity-80 uppercase tracking-widest mb-10 italic">Equipo 1 listo</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 w-full mb-14">
+            <div className={`${EQUIPO_UI[0].bg} ${EQUIPO_UI[0].border} rounded-4rem p-[4vh] text-center text-white shadow-2xl flex flex-col items-center justify-center flex-1 min-h-0 border-b-20 animate-in zoom-in`}>
+              <p className="text-[4vh] font-bold opacity-80 uppercase tracking-widest mb-[4vh] italic">Equipo 1 listo</p>
+              <div className="grid grid-cols-2 gap-[2.5vh] w-full mb-[5vh]">
                 {equipos[0].map((s, i) => (
-                  <div key={s.id} className="bg-white/10 rounded-3xl py-6 px-6 flex items-center gap-4 border-b-4 border-white/10">
-                    <span className="bg-white text-slate-900 w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center font-black text-xl">{i + 1}</span>
-                    <span className="text-2xl font-black italic uppercase truncate">{s.name}</span>
+                  <div key={s.id} className="bg-white/10 rounded-3xl py-[3vh] px-6 flex items-center gap-4 border-b-4 border-white/10">
+                    <span className="bg-white text-slate-900 w-[6vh] h-[6vh] shrink-0 rounded-2xl flex items-center justify-center font-black text-[3vh]">{i + 1}</span>
+                    <span className="text-[4.2vh] font-black italic uppercase truncate">{s.name}</span>
                   </div>
                 ))}
               </div>
-              <button onClick={() => { pantallaCompleta(); girarEquipo(); }} className={`${EQUIPO_UI[1].bg} ${EQUIPO_UI[1].border} border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase`}>
+              <button onClick={() => { pantallaCompleta(); girarEquipo(); }} className={`${EQUIPO_UI[1].bg} ${EQUIPO_UI[1].border} border-b-12 text-white px-14 py-[3vh] rounded-3xl font-black text-[4.5vh] shadow-2xl hover:scale-105 transition-all italic uppercase`}>
                 GIRAR RULETA · EQUIPO 2
               </button>
             </div>
@@ -998,46 +998,46 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* Recién sorteado el Equipo 2: los dos equipos en grande, frente a frente */}
           {fase === 'equipos' && equipos.length === 2 && jugadas === 0 && (
-            <div className="bg-slate-900 rounded-4rem p-8 sm:p-12 text-center shadow-2xl flex flex-col items-center justify-center min-h-[600px] animate-in zoom-in">
-              <h2 className="text-4xl sm:text-5xl font-black uppercase italic text-white mb-10">¡Que empiece el duelo!</h2>
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-6 w-full mb-12">
+            <div className="flex-1 min-h-0 bg-slate-900 rounded-4rem p-[4vh] text-center shadow-2xl flex flex-col items-center justify-center animate-in zoom-in">
+              <h2 className="text-[5.5vh] leading-none font-black uppercase italic text-white mb-[4vh]">¡Que empiece el duelo!</h2>
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[3vh] w-full mb-[4vh]">
                 {[0, 1].map(t => {
                   const ui = EQUIPO_UI[t];
                   const tarjeta = (
-                    <div key={t} className={`${ui.bg} ${ui.border} border-b-12 rounded-3rem p-6 sm:p-8 text-white shadow-2xl h-full`}>
-                      <p className="text-2xl sm:text-3xl font-black uppercase italic mb-6">{ui.nombre}</p>
-                      <div className="space-y-3">
+                    <div key={t} className={`${ui.bg} ${ui.border} border-b-12 rounded-3rem p-[3vh] text-white shadow-2xl h-full`}>
+                      <p className="text-[4vh] leading-none font-black uppercase italic mb-[2.5vh]">{ui.nombre}</p>
+                      <div className="space-y-[1.5vh]">
                         {equipos[t].map((s, i) => (
-                          <div key={s.id} className="bg-white/15 rounded-2xl py-4 px-4 flex items-center gap-3 text-left">
-                            <span className="bg-white text-slate-900 w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-black text-lg">{i + 1}</span>
-                            <span className="text-xl sm:text-2xl font-black italic uppercase truncate">{s.name}</span>
+                          <div key={s.id} className="bg-white/15 rounded-2xl py-[1.5vh] px-4 flex items-center gap-3 text-left">
+                            <span className="bg-white text-slate-900 w-[5vh] h-[5vh] shrink-0 rounded-xl flex items-center justify-center font-black text-[2.6vh]">{i + 1}</span>
+                            <span className="text-[3.6vh] font-black italic uppercase truncate">{s.name}</span>
                           </div>
                         ))}
                       </div>
                     </div>
                   );
                   return t === 0 ? tarjeta : [
-                    <div key="vs" className="font-black italic text-5xl sm:text-6xl text-white/40">VS</div>,
+                    <div key="vs" className="font-black italic text-[7vh] text-white/40">VS</div>,
                     tarjeta
                   ];
                 })}
               </div>
-              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-white border-slate-300 border-b-12 text-slate-900 px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-white border-slate-300 border-b-12 text-slate-900 px-14 py-[3vh] rounded-3xl font-black text-[4.5vh] shadow-2xl hover:scale-105 transition-all italic uppercase">
                 GIRAR RULETA DE JUEGOS
               </button>
             </div>
           )}
 
           {fase === 'equipos' && equipos.length === 2 && jugadas > 0 && (
-            <div className="bg-white rounded-4rem p-14 text-center shadow-2xl border flex flex-col items-center justify-center min-h-[460px] animate-in zoom-in">
-              <div className="bg-slate-900 text-white p-8 rounded-full mb-8"><Dices size={70} /></div>
-              <h2 className="text-4xl sm:text-5xl font-black uppercase italic mb-3">
+            <div className="flex-1 min-h-0 bg-white rounded-4rem p-[5vh] text-center shadow-2xl border flex flex-col items-center justify-center animate-in zoom-in">
+              <div className="bg-slate-900 text-white p-[3.5vh] rounded-full mb-[4vh]"><Dices className="w-[11vh] h-[11vh]" /></div>
+              <h2 className="text-[7vh] leading-none font-black uppercase italic mb-[2vh]">
                 {jugadas === 0 ? '¡Que empiece el duelo!' : `Juego ${jugadas} terminado`}
               </h2>
-              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-12">
+              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-[2vh] italic mb-[6vh]">
                 Quedan {etapas.length - jugadas} juegos · los puntajes se revelan al final
               </p>
-              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-slate-900 border-slate-950 border-b-12 text-white px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <button onClick={() => { pantallaCompleta(); girarJuego(); }} className="bg-slate-900 border-slate-950 border-b-12 text-white px-14 py-[3vh] rounded-3xl font-black text-[4.5vh] shadow-2xl hover:scale-105 transition-all italic uppercase">
                 GIRAR RULETA DE JUEGOS
               </button>
             </div>
@@ -1045,27 +1045,27 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── RULETA DE JUEGOS ──────────────────────────── */}
           {fase === 'spin_juego' && (
-            <div className={`${juegoRuleta.bg} rounded-4rem p-16 text-center flex flex-col items-center justify-center min-h-[460px] text-white shadow-2xl transition-colors`}>
+            <div className={`${juegoRuleta.bg} rounded-4rem p-[5vh] text-center flex flex-col items-center justify-center flex-1 min-h-0 text-white shadow-2xl transition-colors`}>
               <div key={ruletaJuego} className="flex flex-col items-center animate-in zoom-in duration-75">
-                <div className="bg-white/15 p-10 rounded-full mb-8"><JuegoRuletaIcon size={90} /></div>
-                <h2 className="text-6xl font-black uppercase italic drop-shadow-xl">{juegoRuleta.nombre}</h2>
+                <div className="bg-white/15 p-[5vh] rounded-full mb-[5vh]"><JuegoRuletaIcon className="w-[18vh] h-[18vh]" /></div>
+                <h2 className="text-[10vh] leading-none font-black uppercase italic drop-shadow-xl">{juegoRuleta.nombre}</h2>
               </div>
             </div>
           )}
 
           {/* ── PRESENTACIÓN DEL JUEGO PARA EL EQUIPO DE TURNO ── */}
           {fase === 'etapa_intro' && (
-            <div className={`${etapa.bg} ${etapa.border} rounded-4rem p-14 text-center text-white shadow-2xl flex flex-col items-center justify-center min-h-[520px] border-b-20 animate-in zoom-in`}>
-              <div className="bg-white/15 p-8 rounded-full mb-6"><EtapaIcon size={80} /></div>
-              <h2 className="text-6xl font-black uppercase italic mb-2 drop-shadow-xl">{etapa.nombre}</h2>
-              <p className="text-2xl font-black uppercase italic opacity-80 mb-8">{etapa.subtitulo}</p>
-              <div className={`${turnoUI.bg} ${turnoUI.border} border-b-8 rounded-full px-10 py-4 mb-8 shadow-xl`}>
-                <span className="text-2xl sm:text-3xl font-black uppercase italic">
+            <div className={`${etapa.bg} ${etapa.border} rounded-4rem p-[4vh] text-center text-white shadow-2xl flex flex-col items-center justify-center flex-1 min-h-0 border-b-20 animate-in zoom-in`}>
+              <div className="bg-white/15 p-[2.5vh] rounded-full mb-[2vh]"><EtapaIcon className="w-[9vh] h-[9vh]" /></div>
+              <h2 className="text-[8vh] leading-none font-black uppercase italic mb-[1vh] drop-shadow-xl">{etapa.nombre}</h2>
+              <p className="text-[3.2vh] font-black uppercase italic opacity-80 mb-[3vh]">{etapa.subtitulo}</p>
+              <div className={`${turnoUI.bg} ${turnoUI.border} border-b-8 rounded-full px-10 py-[1.5vh] mb-[3vh] shadow-xl`}>
+                <span className="text-[3.8vh] font-black uppercase italic">
                   {etapa.id === 'memoria' ? `Comienza el ${turnoUI.nombre}` : `Turno del ${turnoUI.nombre}`}
                 </span>
               </div>
-              <p className="text-xl sm:text-2xl font-bold max-w-3xl leading-relaxed opacity-90 mb-10">{etapa.instruccion}</p>
-              <button onClick={() => { pantallaCompleta(); empezarEtapa(); }} className="bg-white text-slate-900 px-16 py-8 rounded-3xl font-black text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+              <p className="text-[3vh] font-bold max-w-5xl leading-snug opacity-90 mb-[4vh]">{etapa.instruccion}</p>
+              <button onClick={() => { pantallaCompleta(); empezarEtapa(); }} className="bg-white text-slate-900 px-16 py-[2.5vh] rounded-3xl font-black text-[5vh] shadow-2xl hover:scale-105 transition-all italic uppercase">
                 EMPEZAR
               </button>
             </div>
@@ -1073,16 +1073,16 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── JUEGO EN CURSO ────────────────────────────── */}
           {fase === 'etapa_activa' && (
-            <div className="space-y-8 animate-in fade-in">
-              <div className={`p-8 rounded-[3.5rem] flex justify-between items-center border-b-8 shadow-2xl bg-slate-900 ${etapa.border}`}>
-                <div className="flex items-center gap-6 text-white min-w-0">
-                  <div className={`${etapa.bg} w-16 h-16 shrink-0 rounded-3xl flex items-center justify-center shadow-2xl`}><EtapaIcon size={36} /></div>
+            <div className="flex-1 min-h-0 flex flex-col gap-[2vh] animate-in fade-in">
+              <div className={`shrink-0 px-[3vh] py-[1.5vh] rounded-[3.5rem] flex justify-between items-center border-b-8 shadow-2xl bg-slate-900 ${etapa.border}`}>
+                <div className="flex items-center gap-[2vh] text-white min-w-0">
+                  <div className={`${etapa.bg} w-[7vh] h-[7vh] shrink-0 rounded-2xl flex items-center justify-center shadow-2xl`}><EtapaIcon className="w-[4vh] h-[4vh]" /></div>
                   <div className="min-w-0">
-                    <h3 className="text-3xl sm:text-4xl font-black uppercase italic truncate">{etapa.nombre}</h3>
-                    <span className="text-[10px] font-black uppercase opacity-60 tracking-widest">{etapa.subtitulo}</span>
+                    <h3 className="text-[4.2vh] leading-none font-black uppercase italic truncate">{etapa.nombre}</h3>
+                    <span className="text-[1.6vh] font-black uppercase opacity-60 tracking-widest">{etapa.subtitulo}</span>
                   </div>
                 </div>
-                <div className={`${EQUIPO_UI[enJuego ?? 0].bg} text-white px-6 py-3 rounded-full font-black uppercase italic text-sm shrink-0 shadow-xl`}>
+                <div className={`${EQUIPO_UI[enJuego ?? 0].bg} text-white px-[3vh] py-[1.2vh] rounded-full font-black uppercase italic text-[2.6vh] shrink-0 shadow-xl`}>
                   Juega {EQUIPO_UI[enJuego ?? 0].nombre}
                 </div>
               </div>
@@ -1090,14 +1090,18 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
               {/* LA VOZ */}
               {etapa.id === 'voz' && (
                 <>
-                  <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[420px] text-center">
-                    <h4 className="font-black text-sm uppercase tracking-widest flex items-center gap-4 animate-pulse justify-center text-red-600 mb-10">
+                  <div className="flex-1 min-h-0 flex flex-col bg-white px-[4vh] py-[3vh] rounded-4rem shadow-2xl border text-center">
+                    <h4 className="shrink-0 font-black text-[1.8vh] uppercase tracking-widest flex items-center gap-4 animate-pulse justify-center text-red-600 mb-[2vh]">
                       <div className="w-3 h-3 rounded-full bg-red-600"></div> {vozTitulo}
                     </h4>
-                    <div className="max-h-[460px] overflow-y-auto scrollbar-hide space-y-10">
+                    <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-center gap-[2.5vh]">
                       {vozLineas?.map((linea, lIdx) => (
-                        <div key={lIdx} className={`transition-all duration-700 ${lIdx === vozLineaActiva ? 'scale-105 opacity-100' : 'scale-95 opacity-25 blur-[1px]'}`}>
-                          <p className="text-3xl sm:text-5xl font-black flex flex-wrap gap-x-5 gap-y-2 justify-center leading-tight">
+                        <div
+                          key={lIdx}
+                          ref={el => { if (el && lIdx === vozLineaActiva) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}
+                          className={`transition-all duration-700 ${lIdx === vozLineaActiva ? 'scale-105 opacity-100' : 'scale-95 opacity-25 blur-[1px]'}`}
+                        >
+                          <p className={`${vozLineas.length > 4 ? 'text-[4.2vh]' : 'text-[5.5vh]'} font-black flex flex-wrap gap-x-[1.5vh] gap-y-1 justify-center leading-tight`}>
                             {linea.map((w, wIdx) => (
                               <span key={wIdx} className={w.isHidden
                                 ? (w.isRevealed
@@ -1110,22 +1114,22 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-6">
-                    <button onClick={() => validarPalabra(true)} className="bg-green-600 border-green-900 text-white py-10 rounded-3rem font-black text-3xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic flex items-center justify-center gap-4"><Check size={40} /> BIEN</button>
-                    <button onClick={() => validarPalabra(false)} className="bg-red-600 border-red-900 text-white py-10 rounded-3rem font-black text-3xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic flex items-center justify-center gap-4"><X size={40} /> ERROR</button>
+                  <div className="shrink-0 grid grid-cols-2 gap-[2vh]">
+                    <button onClick={() => validarPalabra(true)} className="bg-green-600 border-green-900 text-white h-[11vh] rounded-3rem font-black text-[4.5vh] border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic flex items-center justify-center gap-4"><Check className="w-[5vh] h-[5vh]" /> BIEN</button>
+                    <button onClick={() => validarPalabra(false)} className="bg-red-600 border-red-900 text-white h-[11vh] rounded-3rem font-black text-[4.5vh] border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic flex items-center justify-center gap-4"><X className="w-[5vh] h-[5vh]" /> ERROR</button>
                   </div>
                 </>
               )}
 
               {/* EL SABER */}
               {etapa.id === 'saber' && preguntaActual && (
-                <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[520px] flex flex-col justify-center">
-                  <div className="flex items-center justify-between mb-10">
-                    <span className="bg-indigo-100 text-indigo-600 px-6 py-3 rounded-full font-black uppercase italic text-xs tracking-widest">{preguntaActual.param}</span>
-                    <span className="font-mono font-black text-slate-300 text-2xl">{quizIdx + 1}/{quiz.length}</span>
+                <div className="flex-1 min-h-0 bg-white px-[5vh] py-[3vh] rounded-4rem shadow-2xl border flex flex-col justify-center">
+                  <div className="shrink-0 flex items-center justify-between mb-[2vh]">
+                    <span className="bg-indigo-100 text-indigo-600 px-6 py-[1vh] rounded-full font-black uppercase italic text-[1.8vh] tracking-widest">{preguntaActual.param}</span>
+                    <span className="font-mono font-black text-slate-300 text-[3.5vh]">{quizIdx + 1}/{quiz.length}</span>
                   </div>
-                  <h3 className="text-3xl sm:text-5xl font-black text-center leading-tight mb-14">{preguntaActual.question}</h3>
-                  <div className={`grid grid-cols-1 gap-5 ${preguntaActual.options.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+                  <h3 className="text-[5.5vh] font-black text-center leading-tight mb-[4vh]">{preguntaActual.question}</h3>
+                  <div className="grid grid-cols-2 gap-[2vh]">
                     {preguntaActual.options.map((opcion, i) => {
                       const elegida = quizPick === i;
                       const esCorrecta = i === preguntaActual.correct;
@@ -1135,7 +1139,7 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
                           key={i}
                           onClick={() => responderQuiz(i)}
                           disabled={revelada}
-                          className={`py-8 px-8 rounded-3xl font-black text-xl sm:text-2xl border-b-8 transition-all text-left flex items-center gap-5 ${
+                          className={`py-[2.5vh] px-[3vh] rounded-3xl font-black text-[3.4vh] leading-tight border-b-8 transition-all text-left flex items-center gap-[2vh] ${
                             revelada
                               ? (esCorrecta ? 'bg-green-600 border-green-900 text-white scale-105'
                                 : elegida ? 'bg-red-600 border-red-900 text-white opacity-80'
@@ -1143,8 +1147,8 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
                               : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-indigo-600 hover:border-indigo-900 hover:text-white active:scale-95'
                           }`}
                         >
-                          <span className="shrink-0 w-12 h-12 rounded-2xl bg-white/20 border-2 border-current/20 flex items-center justify-center text-xl">
-                            {revelada && esCorrecta ? <Check size={28} /> : revelada && elegida ? <X size={28} /> : String.fromCharCode(65 + i)}
+                          <span className="shrink-0 w-[6.5vh] h-[6.5vh] rounded-2xl bg-white/20 border-2 border-current/20 flex items-center justify-center text-[3vh]">
+                            {revelada && esCorrecta ? <Check className="w-[4vh] h-[4vh]" /> : revelada && elegida ? <X className="w-[4vh] h-[4vh]" /> : String.fromCharCode(65 + i)}
                           </span>
                           <span>{opcion}</span>
                         </button>
@@ -1156,23 +1160,23 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
               {/* LA MEMORIA · tablero compartido */}
               {etapa.id === 'memoria' && (
-                <div className="bg-white p-8 sm:p-12 rounded-4rem shadow-2xl border">
-                  <div className={`mb-6 rounded-3xl px-8 py-5 text-center text-white font-black uppercase italic text-2xl sm:text-3xl shadow-xl transition-all ${
+                <div className="flex-1 min-h-0 flex flex-col bg-white p-[2vh] rounded-4rem shadow-2xl border">
+                  <div className={`shrink-0 mb-[1.5vh] rounded-3xl px-8 py-[1.2vh] text-center text-white font-black uppercase italic text-[3.2vh] shadow-xl transition-all ${
                     memAviso === 'par' ? 'bg-green-600' : memAviso === 'cambio' ? 'bg-slate-800' : EQUIPO_UI[memTurno].bg
                   }`}>
                     {memAviso === 'par' ? `¡Par correcto! El ${EQUIPO_UI[memTurno].nombre} sigue jugando`
                       : memAviso === 'cambio' ? `No es par · turno del ${EQUIPO_UI[1 - memTurno].nombre}`
                       : `Turno del ${EQUIPO_UI[memTurno].nombre}`}
                   </div>
-                  <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
-                    <span className="bg-amber-100 text-amber-600 px-6 py-3 rounded-full font-black uppercase italic text-xs tracking-widest">
+                  <div className="shrink-0 flex items-center justify-between mb-[1.5vh] gap-4">
+                    <span className="bg-amber-100 text-amber-600 px-6 py-[0.8vh] rounded-full font-black uppercase italic text-[1.7vh] tracking-widest">
                       {paresEncontrados} / {paresTablero} pares encontrados
                     </span>
-                    <span className="font-black uppercase italic text-slate-500 text-sm tracking-wide">
+                    <span className="font-black uppercase italic text-slate-500 text-[1.8vh] tracking-wide">
                       Den vuelta un <span className="text-amber-600">CONCEPTO</span> y busquen su <span className="text-indigo-600">SIGNIFICADO</span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-3 sm:gap-4">
+                  <div className="flex-1 min-h-0 grid grid-cols-4 grid-rows-4 gap-[1.2vh]">
                     {cartas.map((carta, idx) => {
                       const abierta = volteadas.includes(idx) || carta.matched;
                       const esConcepto = carta.lado === 'a';
@@ -1182,14 +1186,14 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
                           key={carta.key}
                           onClick={() => voltearCarta(idx)}
                           disabled={abierta}
-                          className={`relative aspect-square rounded-3xl border-b-8 flex flex-col items-center justify-center p-3 pt-8 transition-all ${
+                          className={`relative min-h-0 overflow-hidden rounded-3xl border-b-8 flex flex-col items-center justify-center px-2 pb-[0.8vh] pt-[3.6vh] transition-all ${
                             carta.matched ? 'bg-green-50 border-green-500 ring-4 ring-green-500/30'
                             : abierta ? `bg-white shadow-xl scale-105 ${esConcepto ? 'border-amber-500' : 'border-indigo-500'}`
                             : esConcepto ? 'bg-amber-500 border-amber-700 hover:bg-amber-400 active:scale-95'
                             : 'bg-indigo-500 border-indigo-800 hover:bg-indigo-400 active:scale-95'
                           }`}
                         >
-                          <span className={`absolute top-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest ${
+                          <span className={`absolute top-[0.7vh] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-[0.3vh] rounded-full text-[1.3vh] font-black uppercase tracking-widest ${
                             carta.matched ? `${colorPar} text-white`
                             : abierta ? (esConcepto ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700')
                             : 'bg-white/25 text-white'
@@ -1197,8 +1201,8 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
                             {carta.matched ? `Par ${carta.parNum + 1}` : esConcepto ? 'Concepto' : 'Significado'}
                           </span>
                           {abierta
-                            ? <CaraCarta cara={carta.cara} />
-                            : <span className="text-5xl sm:text-6xl font-black italic text-white drop-shadow">{idx + 1}</span>}
+                            ? <div className="flex-1 min-h-0 w-full flex items-center justify-center"><CaraCarta cara={carta.cara} /></div>
+                            : <span className="text-[6vh] leading-none font-black italic text-white drop-shadow">{idx + 1}</span>}
                         </button>
                       );
                     })}
@@ -1209,31 +1213,31 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
               {/* EL RITMO */}
               {etapa.id === 'ritmo' && (
                 <>
-                  <div className="bg-white p-8 sm:p-14 rounded-4rem shadow-2xl border space-y-6">
+                  <div className="flex-1 min-h-0 flex flex-col gap-[1.5vh] bg-white p-[2.5vh] rounded-4rem shadow-2xl border">
                     {compases.map((compas, cIdx) => {
                       const nota = ritmoEval[cIdx];
                       const esActual = cIdx === compasPendiente;
                       return (
-                        <div key={cIdx} className={`rounded-[2.5rem] border-4 p-6 flex flex-col sm:flex-row items-center gap-6 transition-all ${
+                        <div key={cIdx} className={`flex-1 min-h-0 rounded-[2.5rem] border-4 px-[2.5vh] py-[1vh] flex flex-row items-center gap-[2.5vh] transition-all ${
                           nota === true ? 'bg-green-50 border-green-500'
                           : nota === false ? 'bg-red-50 border-red-500'
                           : esActual ? 'bg-emerald-50 border-emerald-500 scale-[1.02] shadow-xl'
                           : 'bg-slate-50 border-slate-200 opacity-50'
                         }`}>
-                          <div className="bg-slate-900 text-white w-14 h-14 shrink-0 flex items-center justify-center font-black rounded-2xl text-2xl shadow-md">{cIdx + 1}</div>
+                          <div className="bg-slate-900 text-white w-[6.5vh] h-[6.5vh] shrink-0 flex items-center justify-center font-black rounded-2xl text-[3vh] shadow-md">{cIdx + 1}</div>
                           {sexto && <CifraCompas beats={compas.beats} className="shrink-0 bg-white rounded-2xl px-4 py-2 border-2 border-slate-200" />}
-                          <div className="flex-1 flex items-center justify-center gap-3 flex-wrap">
+                          <div className="flex-1 min-w-0 flex items-center justify-center gap-[2vh]">
                             {compas.figuras.map((fig, i) => <MusicNote key={i} type={fig.type} color="#0f172a" />)}
                           </div>
                           <div className="flex gap-3 shrink-0">
-                            <button onClick={() => validarCompas(true, cIdx)} className={`w-16 h-16 rounded-2xl flex items-center justify-center border-b-4 transition-all active:scale-95 ${nota === true ? 'bg-green-600 border-green-800 text-white' : 'bg-white border-slate-200 text-green-600 hover:bg-green-600 hover:text-white'}`}><Check size={32} /></button>
-                            <button onClick={() => validarCompas(false, cIdx)} className={`w-16 h-16 rounded-2xl flex items-center justify-center border-b-4 transition-all active:scale-95 ${nota === false ? 'bg-red-600 border-red-800 text-white' : 'bg-white border-slate-200 text-red-600 hover:bg-red-600 hover:text-white'}`}><X size={32} /></button>
+                            <button onClick={() => validarCompas(true, cIdx)} className={`w-[7vh] h-[7vh] rounded-2xl flex items-center justify-center border-b-4 transition-all active:scale-95 ${nota === true ? 'bg-green-600 border-green-800 text-white' : 'bg-white border-slate-200 text-green-600 hover:bg-green-600 hover:text-white'}`}><Check size={32} /></button>
+                            <button onClick={() => validarCompas(false, cIdx)} className={`w-[7vh] h-[7vh] rounded-2xl flex items-center justify-center border-b-4 transition-all active:scale-95 ${nota === false ? 'bg-red-600 border-red-800 text-white' : 'bg-white border-slate-200 text-red-600 hover:bg-red-600 hover:text-white'}`}><X size={32} /></button>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                  <p className="text-center text-slate-400 font-black uppercase tracking-widest text-xs italic">
+                  <p className="shrink-0 text-center text-slate-400 font-black uppercase tracking-widest text-[1.7vh] italic">
                     {sexto
                       ? 'Uno marca el pulso · el resto toca con palmas · en los silencios no se toca, pero se cuenta'
                       : 'El equipo toca cada compás con palmas · el profe valida con ✓ o ✗'}
@@ -1243,40 +1247,39 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
               {/* EL OÍDO / EL PENTAGRAMA */}
               {etapa.id === 'oido' && itemOido && (
-                <div className="bg-white p-10 sm:p-16 rounded-4rem shadow-2xl border min-h-[520px] flex flex-col items-center justify-center">
-                  <span className="font-mono font-black text-slate-300 text-2xl mb-6">{oidoIdx + 1}/{oido.length}</span>
+                <div className="flex-1 min-h-0 bg-white px-[5vh] py-[3vh] rounded-4rem shadow-2xl border flex flex-col items-center justify-center">
+                  <span className="font-mono font-black text-slate-300 text-[3vh] mb-[1.5vh]">{oidoIdx + 1}/{oido.length}</span>
                   {itemOido.pos !== undefined ? (
                     <>
-                      <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-4">¿Qué nota es? · Llave de Sol</p>
-                      <div key={oidoIdx} className="w-full flex justify-center mb-10 animate-in zoom-in">
-                        <Pentagrama pos={itemOido.pos} figura="redonda" color={oidoPick === null ? '#0f172a' : oidoPick === itemOido.respuesta ? '#16a34a' : '#dc2626'} />
+                      <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-[1.8vh] italic mb-[1.5vh]">¿Qué nota es? · Llave de Sol</p>
+                      <div key={oidoIdx} className="flex-1 min-h-0 w-full flex justify-center mb-[3vh] animate-in zoom-in">
+                        <Pentagrama className="h-full w-auto max-w-full" pos={itemOido.pos} figura="redonda" color={oidoPick === null ? '#0f172a' : oidoPick === itemOido.respuesta ? '#16a34a' : '#dc2626'} />
                       </div>
                     </>
                   ) : (
                     <>
-                      <div className="text-[9rem] leading-none mb-4 animate-bounce">{itemOido.emoji}</div>
-                      <h3 className="text-4xl sm:text-6xl font-black uppercase italic mb-12">{itemOido.label}</h3>
+                      <div className="text-[20vh] leading-none mb-[2vh] animate-bounce">{itemOido.emoji}</div>
+                      <h3 className="text-[7vh] leading-none font-black uppercase italic mb-[5vh]">{itemOido.label}</h3>
                     </>
                   )}
 
                   {oidoPick === null ? (
                     itemOido.pos !== undefined ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 w-full">
+                      <div className="shrink-0 grid grid-cols-4 gap-[2vh] w-full">
                         {itemOido.opciones.map(op => (
-                          <button key={op} onClick={() => responderOido(op)} className="bg-sky-600 border-sky-900 text-white py-10 rounded-3rem font-black text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">{op}</button>
+                          <button key={op} onClick={() => responderOido(op)} className="bg-sky-600 border-sky-900 text-white h-[13vh] rounded-3rem font-black text-[5.5vh] border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">{op}</button>
                         ))}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 gap-6 w-full">
-                        <button onClick={() => responderOido('agudo')} className="bg-sky-500 border-sky-800 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">AGUDO ⬆️</button>
-                        <button onClick={() => responderOido('grave')} className="bg-indigo-700 border-indigo-950 text-white py-12 rounded-3rem font-black text-3xl sm:text-4xl border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">GRAVE ⬇️</button>
+                      <div className="shrink-0 grid grid-cols-2 gap-[2vh] w-full">
+                        <button onClick={() => responderOido('agudo')} className="bg-sky-500 border-sky-800 text-white h-[15vh] rounded-3rem font-black text-[5.5vh] border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">AGUDO ⬆️</button>
+                        <button onClick={() => responderOido('grave')} className="bg-indigo-700 border-indigo-950 text-white h-[15vh] rounded-3rem font-black text-[5.5vh] border-b-12 shadow-2xl active:scale-95 transition-all uppercase italic">GRAVE ⬇️</button>
                       </div>
                     )
                   ) : (
-                    <div className={`w-full py-12 rounded-3rem text-center text-white font-black uppercase italic shadow-2xl animate-in zoom-in ${oidoPick === itemOido.respuesta ? 'bg-green-600' : 'bg-red-600'}`}>
-                      <div className="text-7xl mb-4">{oidoPick === itemOido.respuesta ? '✅' : '❌'}</div>
-                      <p className="text-3xl">Era {itemOido.respuesta.toUpperCase()}</p>
-                      {itemOido.lugar && <p className="text-lg opacity-80 mt-2 normal-case not-italic">({itemOido.lugar})</p>}
+                    <div className={`shrink-0 w-full h-[15vh] flex flex-col items-center justify-center rounded-3rem text-center text-white font-black uppercase italic shadow-2xl animate-in zoom-in ${oidoPick === itemOido.respuesta ? 'bg-green-600' : 'bg-red-600'}`}>
+                      <p className="text-[5vh] leading-none">{oidoPick === itemOido.respuesta ? '✅' : '❌'} Era {itemOido.respuesta.toUpperCase()}</p>
+                      {itemOido.lugar && <p className="text-[2.2vh] opacity-80 mt-[1vh] normal-case not-italic">({itemOido.lugar})</p>}
                     </div>
                   )}
                 </div>
@@ -1286,14 +1289,14 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── FIN DEL TURNO (sin puntajes) ──────────────── */}
           {fase === 'turno_fin' && (
-            <div className="bg-white rounded-5rem p-14 text-center shadow-2xl min-h-[460px] border border-slate-100 flex flex-col items-center justify-center animate-in zoom-in">
-              <p className="text-slate-400 font-black uppercase tracking-[0.4em] text-xs italic mb-6">{etapa.nombre}</p>
-              <div className="text-8xl mb-6">🎵</div>
-              <h2 className="text-4xl sm:text-5xl font-black uppercase italic mb-3">
+            <div className="flex-1 min-h-0 bg-white rounded-5rem p-[5vh] text-center shadow-2xl border border-slate-100 flex flex-col items-center justify-center animate-in zoom-in">
+              <p className="text-slate-400 font-black uppercase tracking-[0.4em] text-[2vh] italic mb-[3vh]">{etapa.nombre}</p>
+              <div className="text-[14vh] leading-none mb-[3vh]">🎵</div>
+              <h2 className="text-[6.5vh] leading-none font-black uppercase italic mb-[2vh]">
                 {etapa.id === 'memoria' ? '¡Tablero completo!' : `¡Terminó el turno del ${turnoUI.nombre}!`}
               </h2>
-              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs italic mb-12">Los puntajes se revelan al final de la partida</p>
-              <button onClick={continuar} className="w-full bg-slate-900 text-white px-10 py-8 rounded-3xl font-black text-2xl sm:text-3xl italic uppercase border-b-8 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-3">
+              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-[2vh] italic mb-[6vh]">Los puntajes se revelan al final de la partida</p>
+              <button onClick={continuar} className="w-full bg-slate-900 text-white px-10 py-[3vh] rounded-3xl font-black text-[4.5vh] italic uppercase border-b-8 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-3">
                 {textoSiguiente === 'VER RESULTADO FINAL' ? <Trophy size={30} /> : <SkipForward size={30} />} {textoSiguiente}
               </button>
             </div>
@@ -1301,44 +1304,46 @@ export const AventuraDisplay = ({ curso, onJuegoActivo }) => {
 
           {/* ── RESULTADO FINAL: recién aquí se ven los puntajes ── */}
           {fase === 'final' && (
-            <div className="bg-white rounded-5rem p-10 sm:p-14 text-center shadow-2xl border border-slate-100 animate-in zoom-in">
-              <div className="text-[8rem] leading-none mb-2 animate-bounce">{ganador === null ? '🤝' : '🏆'}</div>
-              <h2 className={`inline-block px-12 py-5 rounded-full text-3xl sm:text-4xl font-black uppercase italic mb-10 shadow-xl text-white ${ganador === null ? 'bg-slate-700' : EQUIPO_UI[ganador].bg}`}>
+            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-5rem px-[4vh] py-[3vh] text-center shadow-2xl border border-slate-100 animate-in zoom-in">
+              <div className="shrink-0 flex items-center justify-center gap-[3vh] mb-[2.5vh]">
+              <div className="text-[10vh] leading-none animate-bounce">{ganador === null ? '🤝' : '🏆'}</div>
+              <h2 className={`inline-block px-[5vh] py-[1.5vh] rounded-full text-[5vh] leading-none font-black uppercase italic shadow-xl text-white ${ganador === null ? 'bg-slate-700' : EQUIPO_UI[ganador].bg}`}>
                 {ganador === null ? '¡EMPATE!' : `¡GANA EL ${EQUIPO_UI[ganador].nombre}!`}
               </h2>
+              </div>
 
-              <div className="grid grid-cols-2 gap-6 mb-10">
+              <div className="shrink-0 grid grid-cols-2 gap-[3vh] mb-[2.5vh]">
                 {[0, 1].map(t => (
-                  <div key={t} className={`rounded-4rem p-8 border-b-12 ${EQUIPO_UI[t].bg} ${EQUIPO_UI[t].border} text-white ${ganador === t ? 'ring-8 ring-yellow-400' : ''}`}>
-                    <p className="font-black uppercase italic text-xl mb-2">{EQUIPO_UI[t].nombre}</p>
-                    <p className="text-7xl sm:text-8xl font-mono font-black leading-none mb-4">{totales[t]}</p>
-                    <p className="text-xs font-black uppercase opacity-80 leading-snug">{(equipos[t] || []).map(s => s.name).join(' · ')}</p>
+                  <div key={t} className={`rounded-4rem p-[2.5vh] border-b-12 ${EQUIPO_UI[t].bg} ${EQUIPO_UI[t].border} text-white ${ganador === t ? 'ring-8 ring-yellow-400' : ''}`}>
+                    <p className="font-black uppercase italic text-[3vh] mb-[1vh]">{EQUIPO_UI[t].nombre}</p>
+                    <p className="text-[11vh] font-mono font-black leading-none mb-[1.5vh]">{totales[t]}</p>
+                    <p className="text-[1.8vh] font-black uppercase opacity-80 leading-snug">{(equipos[t] || []).map(s => s.name).join(' · ')}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="bg-slate-50 rounded-3rem p-6 mb-10">
-                <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-3 items-center text-left">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Juego</span>
-                  <span className={`text-[10px] font-black uppercase tracking-widest ${EQUIPO_UI[0].text}`}>Eq. 1</span>
-                  <span className={`text-[10px] font-black uppercase tracking-widest ${EQUIPO_UI[1].text}`}>Eq. 2</span>
+              <div className="flex-1 min-h-0 bg-slate-50 rounded-3rem px-[3vh] py-[2vh] mb-[2vh] flex flex-col justify-center">
+                <div className="grid grid-cols-[1fr_auto_auto] gap-x-[4vh] gap-y-[1vh] items-center text-left">
+                  <span className="text-[1.5vh] font-black uppercase tracking-widest text-slate-400">Juego</span>
+                  <span className={`text-[1.5vh] font-black uppercase tracking-widest ${EQUIPO_UI[0].text}`}>Eq. 1</span>
+                  <span className={`text-[1.5vh] font-black uppercase tracking-widest ${EQUIPO_UI[1].text}`}>Eq. 2</span>
                   {etapas.map(e => {
                     const I = e.icon;
                     const [p1, p2] = puntajes[e.id] || [0, 0];
                     return (
                       <React.Fragment key={e.id}>
-                        <span className="flex items-center gap-3 font-black uppercase italic text-slate-700"><I size={20} className={e.text} /> {e.nombre}</span>
-                        <span className={`font-mono font-black text-2xl text-right ${p1 > p2 ? EQUIPO_UI[0].text : 'text-slate-400'}`}>{p1}</span>
-                        <span className={`font-mono font-black text-2xl text-right ${p2 > p1 ? EQUIPO_UI[1].text : 'text-slate-400'}`}>{p2}</span>
+                        <span className="flex items-center gap-3 font-black uppercase italic text-slate-700 text-[2.4vh]"><I className={`w-[2.8vh] h-[2.8vh] ${e.text}`} /> {e.nombre}</span>
+                        <span className={`font-mono font-black text-[3vh] leading-none text-right ${p1 > p2 ? EQUIPO_UI[0].text : 'text-slate-400'}`}>{p1}</span>
+                        <span className={`font-mono font-black text-[3vh] leading-none text-right ${p2 > p1 ? EQUIPO_UI[1].text : 'text-slate-400'}`}>{p2}</span>
                       </React.Fragment>
                     );
                   })}
                 </div>
               </div>
 
-              <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-[10px] italic mb-6 flex items-center justify-center gap-2"><Sparkles size={14} /> Puntos guardados en el ranking</p>
-              <button onClick={nuevaPartida} className="w-full bg-slate-900 text-white px-10 py-9 rounded-3rem font-black text-3xl sm:text-4xl italic uppercase border-b-12 border-slate-950 hover:scale-105 transition-all flex items-center justify-center gap-4">
-                <Swords size={38} /> NUEVA PARTIDA
+              <p className="shrink-0 text-slate-400 font-black uppercase tracking-[0.3em] text-[1.5vh] italic mb-[1.5vh] flex items-center justify-center gap-2"><Sparkles size={14} /> Puntos guardados en el ranking</p>
+              <button onClick={nuevaPartida} className="shrink-0 w-full bg-slate-900 text-white px-10 py-[2.5vh] rounded-3rem font-black text-[4.5vh] leading-none italic uppercase border-b-12 border-slate-950 hover:scale-[1.02] transition-all flex items-center justify-center gap-4">
+                <Swords className="w-[5vh] h-[5vh]" /> NUEVA PARTIDA
               </button>
             </div>
           )}
