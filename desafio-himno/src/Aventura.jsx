@@ -8,7 +8,7 @@ import {
   db, NOMBRES_ESTUDIANTES, HIMNO_ESTRUCTURA,
   MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto,
   NOTAS_LLAVE_SOL, NOMBRES_NOTAS, sacarDelMazo, quedanEnMazo, equiposDelCurso,
-  shuffleArray, generateBeatSequence, suscribirEstudiantes
+  shuffleArray, generateBeatSequence, suscribirEstudiantes, pantallaCompleta
 } from './shared.js';
 import { MusicNote, ActionButton, CifraCompas, Pentagrama } from './components.jsx';
 
@@ -1001,7 +1001,7 @@ export const AventuraDisplay = ({ curso }) => {
                 })}
               </div>
               <button
-                onClick={girarEquipo}
+                onClick={() => { pantallaCompleta(); girarEquipo(); }}
                 disabled={students.length === 0}
                 className={`text-white text-3xl font-black px-20 py-10 rounded-3rem border-b-18 shadow-2xl transition-all uppercase italic ${
                   students.length === 0 ? 'bg-slate-300 border-slate-400 cursor-wait animate-pulse' : `${EQUIPO_UI[0].bg} ${EQUIPO_UI[0].border} active:scale-95`
@@ -1044,7 +1044,39 @@ export const AventuraDisplay = ({ curso }) => {
             </div>
           )}
 
-          {fase === 'equipos' && equipos.length === 2 && (
+          {/* Recién sorteado el Equipo 2: los dos equipos en grande, frente a frente */}
+          {fase === 'equipos' && equipos.length === 2 && jugadas === 0 && (
+            <div className="bg-slate-900 rounded-4rem p-8 sm:p-12 text-center shadow-2xl flex flex-col items-center justify-center min-h-[600px] animate-in zoom-in">
+              <h2 className="text-4xl sm:text-5xl font-black uppercase italic text-white mb-10">¡Que empiece el duelo!</h2>
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-6 w-full mb-12">
+                {[0, 1].map(t => {
+                  const ui = EQUIPO_UI[t];
+                  const tarjeta = (
+                    <div key={t} className={`${ui.bg} ${ui.border} border-b-12 rounded-3rem p-6 sm:p-8 text-white shadow-2xl h-full`}>
+                      <p className="text-2xl sm:text-3xl font-black uppercase italic mb-6">{ui.nombre}</p>
+                      <div className="space-y-3">
+                        {equipos[t].map((s, i) => (
+                          <div key={s.id} className="bg-white/15 rounded-2xl py-4 px-4 flex items-center gap-3 text-left">
+                            <span className="bg-white text-slate-900 w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-black text-lg">{i + 1}</span>
+                            <span className="text-xl sm:text-2xl font-black italic uppercase truncate">{s.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                  return t === 0 ? tarjeta : [
+                    <div key="vs" className="font-black italic text-5xl sm:text-6xl text-white/40">VS</div>,
+                    tarjeta
+                  ];
+                })}
+              </div>
+              <button onClick={girarJuego} className="bg-white border-slate-300 border-b-12 text-slate-900 px-14 py-9 rounded-3xl font-black text-3xl sm:text-4xl shadow-2xl hover:scale-105 transition-all italic uppercase">
+                GIRAR RULETA DE JUEGOS
+              </button>
+            </div>
+          )}
+
+          {fase === 'equipos' && equipos.length === 2 && jugadas > 0 && (
             <div className="bg-white rounded-4rem p-14 text-center shadow-2xl border flex flex-col items-center justify-center min-h-[460px] animate-in zoom-in">
               <div className="bg-slate-900 text-white p-8 rounded-full mb-8"><Dices size={70} /></div>
               <h2 className="text-4xl sm:text-5xl font-black uppercase italic mb-3">

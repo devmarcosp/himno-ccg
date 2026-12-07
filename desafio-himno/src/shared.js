@@ -194,24 +194,57 @@ export const generateBeatSequence = (beats = 4, figures = MUSICAL_FIGURES) => {
 export const suscribirEstudiantes = (curso, onStudents) => {
   const path = `cursos/${curso.replace(/ /g, "_").toLowerCase()}/estudiantes`;
   let huboDatos = false;
+  let sembrando = false;
+  const esperas = [];
 
-  return onValue(ref(db, path), (snap) => {
+  const dejarDeOir = onValue(ref(db, path), (snap) => {
     const data = snap.val();
     if (data) {
       huboDatos = true;
       onStudents(Object.values(data));
       return;
     }
-    if (huboDatos) return; // ya tuvimos la lista: este null es un glitch, no un curso vacío
+    if (huboDatos || sembrando) return; // ya tuvimos la lista: este null es un glitch, no un curso vacío
+    sembrando = true;
 
-    Promise.all([get(ref(db, '.info/connected')), get(ref(db, path))])
-      .then(([conectado, fresco]) => {
-        if (conectado.val() !== true || fresco.exists() || huboDatos) return;
-        const inicial = (NOMBRES_ESTUDIANTES[curso] || [])
-          .map((n, i) => ({ id: i + 1, name: n, points: 0, played: false }));
-        set(ref(db, path), inicial);
-        onStudents(inicial);
-      })
-      .catch(() => { /* sin conexión confiable: no tocar nada */ });
+    // Leer '.info/connected' una sola vez al abrir casi siempre da `false`
+    // (la conexión aún no termina de abrirse), y así el curso nunca se
+    // sembraba y la pantalla quedaba en "CARGANDO CURSO...". Ahora se espera
+    // a que la conexión esté realmente arriba y recién ahí se confirma con
+    // el servidor que el curso no existe antes de crearlo.
+    let conectado = false;
+    let dejarDeEsperar = null;
+    dejarDeEsperar = onValue(ref(db, '.info/connected'), (con) => {
+      if (con.val() !== true || conectado) return;
+      conectado = true;
+      // el callback puede llegar antes de que onValue devuelva su función
+      setTimeout(() => dejarDeEsperar && dejarDeEsperar(), 0);
+      get(ref(db, path))
+        .then((fresco) => {
+          if (fresco.exists() || huboDatos) return;
+          const inicial = (NOMBRES_ESTUDIANTES[curso] || [])
+            .map((n, i) => ({ id: i + 1, name: n, points: 0, played: false }));
+          set(ref(db, path), inicial);
+          onStudents(inicial);
+        })
+        .catch(() => { /* sin conexión confiable: no tocar nada */ })
+        .finally(() => { sembrando = false; });
+    });
+    esperas.push(dejarDeEsperar);
   });
+
+  return () => { dejarDeOir(); esperas.forEach(fn => fn()); };
+};
+
+// Pone toda la app en pantalla completa. El navegador sólo lo permite dentro
+// de un clic (gesto del usuario), por eso se llama desde los botones.
+export const pantallaCompleta = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const pedir = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!pedir) return;
+  try {
+    const p = pedir.call(el);
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* el navegador lo rechazó: seguimos sin pantalla completa */ }
 };

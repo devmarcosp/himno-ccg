@@ -9,7 +9,7 @@ import {
   db, CURSO_CON_POLIRRITMIA, NOMBRES_ESTUDIANTES, CURSOS,
   HIMNO_ESTRUCTURA, KARAOKE_ESTRUCTURA,
   MUSICAL_FIGURES_6BASICO, COMPASES_6BASICO, esSexto, sacarDelMazo,
-  shuffleArray, generateBeatSequence, suscribirEstudiantes
+  shuffleArray, generateBeatSequence, suscribirEstudiantes, pantallaCompleta
 } from './shared.js';
 import { MusicNote, ActionButton, CifraCompas } from './components.jsx';
 import { AventuraDisplay, AventuraRemote } from './Aventura.jsx';
@@ -1084,7 +1084,7 @@ const App = () => {
       
       <main className="flex-1 overflow-y-auto">
         {!selectedCategory ? (
-          <CategorySelector curso={selectedCourse} onSelectCategory={setSelectedCategory} />
+          <CategorySelector curso={selectedCourse} onSelectCategory={(c) => { pantallaCompleta(); setSelectedCategory(c); }} />
         ) : selectedCategory === 'clases' ? (
           <ClasesDisplay />
         ) : selectedCategory === 'aventura' ? (
